@@ -53,7 +53,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::error::{Category, Error, Result};
 
-/// The name both halves of the crate agree to recognize.
+/// The name both halves of the crate agree to recognise.
 ///
 /// Serde passes the name of a newtype struct through to the format, which is
 /// the only channel available for saying "this one is special". The name is
@@ -161,7 +161,7 @@ impl<'de> Deserialize<'de> for RawValue {
     }
 }
 
-/// Pulls the `&str` back out of the payload a [`RawValue`] serializes.
+/// Pulls the `&str` back out of the payload a [`RawValue`] serialises.
 ///
 /// [`RawValue::serialize`] always passes a `&str`, so every other method is
 /// unreachable in practice and reports a clear error rather than panicking, in

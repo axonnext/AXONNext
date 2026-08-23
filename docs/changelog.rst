@@ -158,7 +158,7 @@ History of changes
 #. AXON 2026 edition fixes: the ``axon{require:[...]}`` document header now
    enables supported profiles (policy-gated by ``Options.allow_header_profiles``)
    instead of failing downstream; a numeric literal may no longer be immediately
-   followed by a name or digit in Core (``1__0`` is an error, not ``1`` plus a
+   followed by a name or digit in Core (``1__0`` is an error, not  2``3  plus a
    node); bare-name classes now follow UAX #31 via ``str.isidentifier``.
 #. Historical test suite made ``unittest discover``-importable
    (``test_suite`` package imports; ``test_odict`` stdlib ``forget`` shim).

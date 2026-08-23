@@ -235,8 +235,8 @@ def _normalize_schema_active(schema, active, depth, count, max_depth, max_nodes)
     raise TypeError('schema must be a mapping or schema node')
 
 def _normalize_schema_keywords(result, active, depth, count, max_depth, max_nodes):
-    """Validate a schema's reserved keywords and recursively normalize every
-    nested sub-schema.  Shared by the mapping and node forms so both normalize
+    """Validate a schema's reserved keywords and recursively normalise every
+    nested sub-schema.  Shared by the mapping and node forms so both normalise
     sub-schema keywords identically."""
     dialect = result.get('$schema')
     if dialect not in (None, SCHEMA_DIALECT_2026):

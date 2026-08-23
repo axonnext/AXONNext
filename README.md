@@ -168,7 +168,7 @@ serde_axon **v1.1.1**.
 
 ### axonnext (Python reference)
 
-The normative reference implementation (Python 3.10-3.13). It defines the
+The normative reference implementation (Python 3.10-3.14). It defines the
 behaviour everything else is measured against, and adds the 2026 engine
 (`loads2026`/`dumps2026`/`canonical2026`) alongside the historical API.
 
@@ -186,7 +186,7 @@ dumps2026([{"b": 2, "a": 1}], canonical=True)   # -> '{a:1 b:2}'
 ```
 
 Package: https://pypi.org/project/axonnext/. Source: the
-repository root (`lib/axon/`, `setup.py`, `docs/`). Gate: `351 tests OK`. The
+repository root (`lib/axon2/`, `setup.py`, `docs/`). Gate: `343 tests OK`. The
 reference also includes a lossless CST, a schema companion, the Binary AXON
 codec, and an executable, language-neutral conformance registry.
 
@@ -203,7 +203,7 @@ serde_axon = "1.1.1"
 ```
 
 ```rust
-let text = serde_axon::to_string(&value)?;              // serialize
+let text = serde_axon::to_string(&value)?;              // serialise
 let value: MyType = serde_axon::from_str(&text)?;       // deserialize
 let canon = serde_axon::to_string_canonical(&value);    // Section 14 canonical form
 ```
@@ -314,7 +314,7 @@ real-world consumer of AXON Next:
   language uses no YAML or JSON anywhere.
 - **Structure** -- FoodML's document contract is an **AXON Schema 2026**. The
   conditional and combinatorial rules AXON Schema does not express (exactly-one-of,
-  at-least-one-of, unique items, ...) are enforced by a small native **semantic
+  mutual exclusion, unique items, ...) are enforced by a small native **semantic
   layer** over the AXON value model.
 - **Determinism & identity** -- FoodML relies on canonical AXON for stable,
   content-addressable document identity.
@@ -346,7 +346,7 @@ practice. (FoodML ships as its own repository: [`axonnext/FoodML`](https://githu
 (specification revision 5, frozen), shipping two implementations held to
 byte-for-byte parity:
 
-- **axonnext 1.0.1** -- the normative Python reference (CPython 3.10-3.13);
+- **axonnext 1.0.1** -- the normative Python reference (CPython 3.10-3.14);
   `pip install axonnext`. Adds the 2026 engine (`loads2026` / `dumps2026` /
   `canonical2026`) alongside the historical API.
 - **serde_axon 1.1.1** -- the `no_std`-friendly Rust crate; `serde_axon = "1.1.1"`.
@@ -360,7 +360,7 @@ the Graph / Doc-Link profiles -- is in this release, and the two implementations
 are held in agreement by the differential suite (see
 [Parity](#parity-one-language-two-implementations)).
 
-**Release gates (green):** axonnext `351 tests OK`; serde_axon
+**Release gates (green):** axonnext `343 tests OK`; serde_axon
 `build` / `clippy -D warnings` / `fmt` / `test` / `no_std + alloc` / rustdoc,
 including the 91-case semantic differential suite, the lossless-CST and Schema
 reference fixtures, and the 172-case cross-surface oracle.
