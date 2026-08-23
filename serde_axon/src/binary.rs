@@ -710,7 +710,7 @@ pub fn encode_canonical(value: &Value) -> Result<Vec<u8>, Error> {
 
 /// Encode with explicit canonical flag and depth limit.
 pub fn encode_with(value: &Value, canonical: bool, max_depth: u32) -> Result<Vec<u8>, Error> {
-    // Normalize the graph exactly as canonical text does: only composite,
+    // Normalise the graph exactly as canonical text does: only composite,
     // referenced anchors keep identity (tag 28/29); scalar and unreferenced
     // anchors are inlined. This matches the reference, whose `_find_referenced`
     // only ever tracks containers.
@@ -1743,7 +1743,7 @@ fn zone_of(v: &Value) -> Result<Zone, Error> {
 }
 
 /// Decode Binary AXON bytes to a [`Value`]. Shares (tag 28) decode to
-/// [`Value::Anchor`] labeled by share index; references (tag 29) to
+/// [`Value::Anchor`] labelled by share index; references (tag 29) to
 /// [`Value::Ref`] -- the structural form, matching the text parser.
 ///
 /// Decoding is hardened against malformed input: length fields are validated
@@ -1780,7 +1780,7 @@ fn decode_impl(buf: &[u8], max_depth: u32) -> Result<Value, Error> {
 /// This is important for parity with Python list indexing: self-references,
 /// forward references, booleans, and negative indices may all be valid once
 /// the final tag-28 count is known. The Rust value model keeps graph markers
-/// structurally, so successful negative indices are normalized to their
+/// structurally, so successful negative indices are normalised to their
 /// non-negative share labels.
 fn normalize_share_references(value: Value, share_count: usize) -> Result<Value, Error> {
     #[derive(Clone, Copy)]
@@ -2265,7 +2265,7 @@ mod tests {
 
         // Post-decode share validation is iterative as well; otherwise this
         // valid forward/self-reference shape would merely move the overflow
-        // from CBOR parsing to the normalization pass.
+        // from CBOR parsing to the normalisation pass.
         let mut shared = alloc::vec![0xd8, 0x1c];
         shared.extend(core::iter::repeat_n(0x81, DEPTH));
         shared.extend_from_slice(&[0xd8, 0x1d, 0x00]);

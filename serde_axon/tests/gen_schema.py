@@ -2,9 +2,9 @@
 """Generate AXON Schema 2026 ground truth from the Python reference.
 
 The fixture is intentionally independent of the Rust API.  Values and schemas
-are represented as AXON source, while outcomes contain the exact normalized
+are represented as AXON source, while outcomes contain the exact normalised
 form or exact structured diagnostics emitted by ``axon2.schema2026``.  It covers
-schema normalization, registry governance, every validation keyword,
+schema normalisation, registry governance, every validation keyword,
 deterministic issue ordering/limits, local and external references, recursive
 schemas, and the security-governed regular-expression subset.
 

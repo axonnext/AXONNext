@@ -3,7 +3,7 @@
 
 This oracle covers the public surfaces that are not naturally represented by
 the text, CST, or Schema fixture families: Binary AXON, CIDs and canonical
-verification, profile-sensitive and incremental text behavior, migration,
+verification, profile-sensitive and incremental text behaviour, migration,
 editor/LSP helpers, scientific arrays, and secured stream envelopes.
 
 Run from the repository root with ``PYTHONPATH=lib``::

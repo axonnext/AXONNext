@@ -142,7 +142,8 @@ Beyond the top-level API, the reference ships:
 - **`axon2.cst2026`** -- a lossless concrete syntax tree (comments, whitespace,
   and formatting preserved) with byte-addressed repairs.
 - **`axon2.schema2026`** -- the AXON Schema validator (kind, range, length,
-  pattern, enumeration, required/additional properties, and more).
+  pattern, enumeration, required/additional properties, `any_of` alternation,
+  and more).
 - **`axon2.binary2026`** -- the compact **Binary AXON** codec (canonical binary
   form).
 - **`axon2.lsp2026`** -- transport-neutral `diagnostics2026`, `hover2026`,

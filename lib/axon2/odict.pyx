@@ -155,7 +155,7 @@ cdef Link link_new(Link prev, Link next):
 cdef public class OrderedDict[object OrderedDictObject, type OrderedDictType]:
     
     def __init__(self, *args, **kwds):
-        '''Initialize an ordered dictionary.  The signature is the same as
+        '''Initialise an ordered dictionary.  The signature is the same as
         regular dictionaries, but keyword arguments are not recommended because
         their insertion order is arbitrary.
         '''

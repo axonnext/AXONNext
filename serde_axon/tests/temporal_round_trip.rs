@@ -24,7 +24,7 @@ fn round_trips(document: &str) {
     let reparsed = from_str_value(&canonical)
         .unwrap_or_else(|error| panic!("canonical output {canonical} did not parse back: {error}"));
 
-    // Canonical form is idempotent, so re-canonicalizing must not move the
+    // Canonical form is idempotent, so re-canonicalising must not move the
     // bytes; if it did, the CID would depend on how many times a document had
     // been through the writer.
     let again = writer::to_string_canonical(&reparsed).expect("canonical output");

@@ -1,6 +1,6 @@
 //! Serde `Serializer`: turns any `Serialize` type into a [`Value`], then into
 //! AXON text. Going through `Value` keeps the mapping explicit and lets the
-//! writer own all formatting/canonicalization.
+//! writer own all formatting/canonicalisation.
 //!
 //! Rust -> AXON mapping (the enum-representation choices per the roadmap):
 //! * unit / unit-struct -> `null`
