@@ -10,7 +10,7 @@ deterministic canonical form -- with two verified 1:1 implementations.
 
 [![spec](https://img.shields.io/badge/spec-AXON%202026-4c6ef5)](spec/AXON_2026_SPEC.md)
 [![axonnext](https://img.shields.io/badge/axonnext-1.0.1-3776ab)](docs/guide.md)
-[![serde_axon](https://img.shields.io/badge/serde__axon-1.1.0-dea584)](serde_axon)
+[![serde_axon](https://img.shields.io/badge/serde__axon-1.1.1-dea584)](serde_axon)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license--lineage)
 
 </div>
@@ -164,7 +164,7 @@ lives in [`comparison/axon_2026_comparison.html`](comparison/axon_2026_compariso
 
 AXON Next ships **two** implementations, verified to agree 1:1 (see
 [Parity](#parity-one-language-two-implementations)): axonnext **v1.0.1** and
-serde_axon **v1.1.0**.
+serde_axon **v1.1.1**.
 
 ### axonnext (Python reference)
 
@@ -199,7 +199,7 @@ secured-stream helpers, and compact/canonical Binary AXON codecs, plus
 
 ```toml
 [dependencies]
-serde_axon = "1.1.0"
+serde_axon = "1.1.1"
 ```
 
 ```rust
@@ -349,7 +349,7 @@ byte-for-byte parity:
 - **axonnext 1.0.1** -- the normative Python reference (CPython 3.10-3.13);
   `pip install axonnext`. Adds the 2026 engine (`loads2026` / `dumps2026` /
   `canonical2026`) alongside the historical API.
-- **serde_axon 1.1.0** -- the `no_std`-friendly Rust crate; `serde_axon = "1.1.0"`.
+- **serde_axon 1.1.1** -- the `no_std`-friendly Rust crate; `serde_axon = "1.1.1"`.
   Adds `RawValue` for carrying arbitrary AXON through a typed structure, and
   bounds decimal writer expansion; see
   [`serde_axon/CHANGELOG.md`](serde_axon/CHANGELOG.md).

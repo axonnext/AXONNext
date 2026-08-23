@@ -35,9 +35,17 @@ History of changes
    document yields the same diagnostic on every interpreter.  No message
    changed on 3.10-3.13, and the conformance fixtures are unchanged.
 #. CPython 3.14 is supported and tested.  The fixture-reproducibility job runs
-   on every interpreter at or above the 3.13 floor rather than one pinned
-   version, which is what surfaced the temporal divergence above.
-#. ``serde_axon`` is unaffected and stays at 1.1.0.
+   on every interpreter at or above its floor rather than one pinned version,
+   which is what surfaced the temporal divergence above.  That floor is now
+   3.11 rather than 3.13: the fixtures no longer record the interpreter's own
+   spelling of an exception type (CPython 3.13 renamed ``re.error`` to
+   ``re.PatternError``).  Regeneration still floors at 3.11 because ``re``
+   gained possessive quantifiers and ``urlsplit`` tightened scheme parsing in
+   that version; 3.10 remains supported and runs the full suite.
+#. ``serde_axon`` needs no behavioural change: every fix above moves this
+   reference toward the crate, which did not move.  It is released alongside
+   as 1.1.1, a test-only version carrying two changes under ``tests/`` (which
+   the packaged crate includes) with an identical library.
 
 **1.0.0**
 

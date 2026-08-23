@@ -100,15 +100,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The floor is 3.13: the fixtures record exception type names and
-        # CPython 3.13 renamed `re.error` to `re.PatternError`, so the
-        # checked-in bytes cannot reproduce below it. Python 3.10-3.12 are
-        # supported and run the full suite in `platform-matrix`; they just
-        # cannot regenerate the ground truth. Every version above the floor
-        # runs rather than one pinned version, because a fixture that
-        # reproduces on one interpreter but not another is precisely the drift
-        # this job exists to catch.
-        python: ["3.13", "3.14"]
+        # The floor is 3.11, and the reasons are stdlib capability gaps rather
+        # than anything recorded by choice: `re` gained possessive quantifiers
+        # (`a++`) in 3.11, so the safe-regex vectors cannot be produced below
+        # it, and `urlsplit` tightened scheme parsing in 3.11, so `1:x` is
+        # still a valid absolute URI on 3.10. Python 3.10 is supported and
+        # runs the full suite in `platform-matrix`; it just cannot regenerate
+        # the ground truth. Every version above the floor runs rather than one
+        # pinned version, because a fixture that reproduces on one interpreter
+        # but not another is precisely the drift this job exists to catch.
+        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
