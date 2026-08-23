@@ -64,7 +64,14 @@ def error_record(exc):
             else "value" if isinstance(exc, ValueError)
             else type(exc).__name__
         ),
-        "error_type": type(exc).__name__,
+        # CPython 3.13 renamed ``re.error`` to ``re.PatternError``. This name is
+        # informational -- the Rust suite reads ``error_kind``, never this -- but
+        # recording the interpreter's own spelling made the fixture reproduce
+        # only on 3.13+. Record the canonical name so every supported version
+        # regenerates identical bytes.
+        "error_type": (
+            "PatternError" if isinstance(exc, re.error) else type(exc).__name__
+        ),
         "message": str(exc),
     }
 

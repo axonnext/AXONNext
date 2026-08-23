@@ -5,6 +5,38 @@ All notable changes to `serde_axon` are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this crate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1]
+
+A test-only release. The library is byte-for-byte identical to 1.1.0 -- nothing
+under `src/` changed, the public API is unchanged, and no behaviour moved. It
+exists because the packaged crate carries `tests/`, and two files there needed
+to change; crates.io versions are immutable, so shipping them means a version.
+
+- **The differential suite now says what it actually asserts.** Its
+  documentation claimed it compared the accept/reject decision, the canonical
+  bytes, and the error *category*. It also compares the error *message*, and
+  always had. That is deliberately stricter than AXON 2026 SPEC 17.1, which
+  makes category ids API and explicitly does not extend that to message text:
+  no caller may depend on the wording, but the two implementations must still
+  produce one diagnostic for one input, and this is the assertion that keeps
+  that true. Changing a message is therefore a coordinated change across both
+  implementations plus a regenerated fixture.
+
+- **`gen_schema.py` no longer records the interpreter's own spelling of an
+  exception type.** CPython 3.13 renamed `re.error` to `re.PatternError`, and
+  the generator wrote `type(exc).__name__` into the fixture, so `schema.json`
+  regenerated identically only on 3.13 and later. The name is informational --
+  this crate's suite reads `error_kind`, which was already stable -- so
+  recording the canonical name leaves the checked-in bytes untouched while
+  letting 3.11 and 3.12 reproduce them too.
+
+The Python reference is released separately as axonnext 1.0.1, which fixes
+three places where it diverged from this crate: a missing schema `any_of`,
+twelve diagnostics that omitted their schema path, and temporal messages
+inherited from the host interpreter. Every one of those moved axonnext toward
+the behaviour this crate already had, so 1.1.0 and 1.1.1 are equally in parity
+with it.
+
 ## [1.1.0]
 
 A minor release: it adds one public type, and everything else is a fix. The

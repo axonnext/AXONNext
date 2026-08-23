@@ -43,8 +43,8 @@ class build_py(_build_py):
         return modules
 
 # Extension build config. Uses setuptools (distutils was removed in Python
-# 3.12) and supports CPython 3.10-3.13. The checked-in generated C is produced
-# by a modern Cython (3.x) so it compiles against the 3.13 C-API; set
+# 3.12) and supports CPython 3.10-3.14. The checked-in generated C is produced
+# by a modern Cython (3.x) so it compiles against the 3.13 and 3.14 C-API; set
 # PYAXON_USE_CYTHON=1 to regenerate it from the Cython sources.
 from setuptools import Extension
 from setuptools.command.build_ext import build_ext
@@ -83,7 +83,7 @@ long_description = open('README.rst', encoding='utf-8').read()
 
 setup(
     name = 'axonnext',
-    version = '1.0.0',
+    version = '1.0.1',
     description = 'Python reference implementation for AXON and the AXON 2026 edition',
     author = 'Michael Lauzon',
     author_email = 'axonnext@gmail.com',
@@ -115,6 +115,7 @@ setup(
         'Programming Language :: Python :: 3.11',
         'Programming Language :: Python :: 3.12',
         'Programming Language :: Python :: 3.13',
+        'Programming Language :: Python :: 3.14',
         'Operating System :: OS Independent',
         'Topic :: Software Development :: Libraries :: Python Modules'
     ],
