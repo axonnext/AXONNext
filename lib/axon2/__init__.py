@@ -8,4 +8,4 @@ from axon2.v2026 import *
 from axon2.cst2026 import *
 from axon2.schema2026 import *
 from axon2.lsp2026 import *
-__version__ = '1.0.0'
+__version__ = '1.0.1'

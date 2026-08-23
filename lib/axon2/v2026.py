@@ -25,8 +25,16 @@ class Axon2026Error(ValueError):
     """A parse, write, or resource error.
 
 Carries a stable ``category`` id plus the UTF-8 byte offset and 1-based
-line/column of the failure. Match on ``category``; message text is not part
-of the contract.
+line/column of the failure. Match on ``category``: per AXON 2026 SPEC 17.1
+the ids are API and safe to match in tests, and message text is not, so
+wording may be improved in a later release.
+
+That is a limit on what a *caller* may rely on, not permission for the text
+to wander. One input yields one diagnostic: the wording is fixed for a given
+release, identical across interpreters, and held byte-for-byte against
+serde_axon by the differential conformance suite. Deriving a message from the
+host interpreter would break that, so diagnostics are written here rather
+than borrowed from the standard library.
     """
     def __init__(self, category, message, offset=0, line=1, column=1, end_offset=None, secondary_span=None):
         super().__init__(message)
@@ -1782,10 +1790,22 @@ def _parse_date(raw, parser):
         match = _DATE_LAX.fullmatch(raw)
     if not match:
         parser.error('invalid-temporal', 'date must be YYYY-MM-DD')
+    year, month, day = (int(match['y']), int(match['m']), int(match['d']))
+    # These diagnostics are AXON's own rather than the host interpreter's.
+    # Passing datetime's ValueError text straight through made a normative
+    # message depend on the interpreter: CPython reworded it in 3.14, which
+    # silently broke parity with serde_axon (which hardcodes the wording
+    # below) for every caller on that version. These three checks mirror
+    # parse_date in serde_axon; year is at most four digits either way, so
+    # once year and month are known good only the day can still be wrong.
+    if not 1 <= year <= 9999:
+        parser.error('invalid-temporal', 'year %d is out of range' % year)
+    if not 1 <= month <= 12:
+        parser.error('invalid-temporal', 'month must be in 1..12')
     try:
-        return date(int(match['y']), int(match['m']), int(match['d']))
-    except ValueError as exc:
-        parser.error('invalid-temporal', str(exc))
+        return date(year, month, day)
+    except ValueError:
+        parser.error('invalid-temporal', 'day is out of range for month')
 
 def _parse_time(raw, parser):
     match = _TIME.fullmatch(raw)

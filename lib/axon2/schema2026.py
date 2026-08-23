@@ -17,6 +17,15 @@ except ImportError:  # pragma: no cover - older interpreters
 from urllib.parse import urlsplit
 from .v2026 import AxonSet, AxonTuple, Link, NanoDateTime, NanoTime, Node, ScaledDecimal, loads2026
 SCHEMA_DIALECT_2026 = 'urn:axonnext:schema:2026'
+# Maximum ``any_of`` alternatives evaluated in one validation call.
+#
+# Alternatives are explored independently, so nested alternation multiplies: a
+# schema nesting ``any_of`` d deep with two branches costs 2**d evaluations for
+# a value matching none of them.  The depth and node limits bound that only
+# loosely, so the cost gets its own explicit budget.  Generous for any
+# hand-written schema.  Mirrors ``DEFAULT_MAX_ANY_OF`` in serde_axon; the two
+# must stay equal.
+MAX_ANY_OF_EVALUATIONS = 100000
 
 @dataclass(frozen=True)
 class ValidationIssue:
@@ -255,6 +264,11 @@ def _normalize_schema_keywords(result, active, depth, count, max_depth, max_node
         if not isinstance(result['prefix_items'], (list, tuple, AxonTuple)):
             raise ValueError('prefix_items must be a sequence of schemas')
         result['prefix_items'] = [_normalize_schema(item, active, depth + 1, count, max_depth, max_nodes) for item in result['prefix_items']]
+    if 'any_of' in result:
+        branches = result['any_of']
+        if not isinstance(branches, (list, tuple, AxonTuple)) or not branches:
+            raise ValueError('any_of must be a non-empty sequence of schemas')
+        result['any_of'] = [_normalize_schema(branch, active, depth + 1, count, max_depth, max_nodes) for branch in branches]
     if '$defs' in result:
         if not isinstance(result['$defs'], dict):
             raise ValueError('$defs must be a mapping')
@@ -264,7 +278,7 @@ def _normalize_schema_keywords(result, active, depth, count, max_depth, max_node
     _check_schema_keywords(result)
     return result
 _KINDS = {'any', 'null', 'bool', 'boolean', 'int', 'integer', 'float', 'decimal', 'number', 'string', 'bytes', 'binary', 'date', 'time', 'datetime', 'node', 'set', 'map', 'ordered-map', 'mapping', 'list', 'tuple', 'sequence', 'collection', 'link'}
-_KEYWORDS = {'$schema', '$id', '$ref', '$defs', 'properties', 'items', 'children', 'attributes', 'additional', 'prefix_items', 'kind', 'const', 'enum', 'minimum', 'maximum', 'exclusive_minimum', 'exclusive_maximum', 'min_length', 'max_length', 'pattern', 'key_pattern', 'min_items', 'max_items', 'name', 'style', 'min_children', 'max_children', 'required', 'title', 'description', '$comment', 'examples', 'default', 'deprecated'}
+_KEYWORDS = {'$schema', '$id', '$ref', '$defs', 'properties', 'items', 'children', 'attributes', 'additional', 'prefix_items', 'kind', 'const', 'enum', 'minimum', 'maximum', 'exclusive_minimum', 'exclusive_maximum', 'min_length', 'max_length', 'pattern', 'key_pattern', 'min_items', 'max_items', 'name', 'style', 'min_children', 'max_children', 'required', 'title', 'description', '$comment', 'examples', 'default', 'deprecated', 'any_of'}
 
 def _check_schema_keywords(schema):
     unknown_keywords = sorted((key for key in schema if key not in _KEYWORDS))
@@ -437,6 +451,7 @@ class _SchemaContext:
         self.registry = registry
         self.max_depth = max_depth
         self.depth = 0
+        self.any_of_budget = MAX_ANY_OF_EVALUATIONS
 
     def resolve(self, reference):
         if not isinstance(reference, str):
@@ -500,6 +515,12 @@ def _validate_active(value, schema, path, schema_path, issues, seen, context):
         _issue(issues, 'const', path, 'value does not equal required constant', schema_path + ('const',))
     if 'enum' in schema and (not any((_equal(value, item) for item in schema['enum']))):
         _issue(issues, 'enum', path, 'value is not in the permitted enumeration', schema_path + ('enum',))
+    if 'any_of' in schema:
+        matched, limited = _any_of_matches(value, schema['any_of'], path, schema_path, issues, seen, context)
+        if limited:
+            _issue(issues, 'resource-limit-exceeded', path, 'maximum validation nesting depth exceeded', schema_path + ('any_of',))
+        elif not matched:
+            _issue(issues, 'any-of', path, 'value does not match any permitted alternative', schema_path + ('any_of',))
     if actual in ('int', 'float', 'decimal'):
         numeric = value.value if isinstance(value, ScaledDecimal) else value
         try:
@@ -508,31 +529,31 @@ def _validate_active(value, schema, path, schema_path, issues, seen, context):
             if 'maximum' in schema and numeric > schema['maximum']:
                 _issue(issues, 'maximum', path, 'value is above maximum', schema_path + ('maximum',))
             if 'exclusive_minimum' in schema and numeric <= schema['exclusive_minimum']:
-                _issue(issues, 'exclusive-minimum', path, 'value must be greater than exclusive minimum')
+                _issue(issues, 'exclusive-minimum', path, 'value must be greater than exclusive minimum', schema_path + ('exclusive_minimum',))
             if 'exclusive_maximum' in schema and numeric >= schema['exclusive_maximum']:
-                _issue(issues, 'exclusive-maximum', path, 'value must be less than exclusive maximum')
+                _issue(issues, 'exclusive-maximum', path, 'value must be less than exclusive maximum', schema_path + ('exclusive_maximum',))
         except (TypeError, ValueError, InvalidOperation):
             _issue(issues, 'schema-comparison', path, 'numeric constraint is not comparable with the value', schema_path)
     if actual == 'string':
         length = len(value)
         if length < schema.get('min_length', 0):
-            _issue(issues, 'min-length', path, 'string is too short')
+            _issue(issues, 'min-length', path, 'string is too short', schema_path + ('min_length',))
         if 'max_length' in schema and length > schema['max_length']:
-            _issue(issues, 'max-length', path, 'string is too long')
+            _issue(issues, 'max-length', path, 'string is too long', schema_path + ('max_length',))
         if 'pattern' in schema:
             try:
                 matched = _safe_regex_search(schema['pattern'], value)
             except (TypeError, ValueError, re.error) as exc:
-                _issue(issues, 'pattern', path, 'unsafe or invalid pattern: %s' % exc)
+                _issue(issues, 'pattern', path, 'unsafe or invalid pattern: %s' % exc, schema_path + ('pattern',))
             else:
                 if not matched:
-                    _issue(issues, 'pattern', path, 'string does not match pattern')
+                    _issue(issues, 'pattern', path, 'string does not match pattern', schema_path + ('pattern',))
     if actual in ('list', 'tuple', 'set'):
         items = value.items if isinstance(value, AxonSet) else list(value)
         if len(items) < schema.get('min_items', 0):
-            _issue(issues, 'min-items', path, 'container has too few items')
+            _issue(issues, 'min-items', path, 'container has too few items', schema_path + ('min_items',))
         if 'max_items' in schema and len(items) > schema['max_items']:
-            _issue(issues, 'max-items', path, 'container has too many items')
+            _issue(issues, 'max-items', path, 'container has too many items', schema_path + ('max_items',))
         prefix = schema.get('prefix_items', [])
         for index, subschema in enumerate(prefix):
             if index < len(items):
@@ -544,9 +565,9 @@ def _validate_active(value, schema, path, schema_path, issues, seen, context):
         _validate_mapping(value, schema, path, schema_path, issues, seen, context)
     if actual == 'node':
         if 'name' in schema and value.name != schema['name']:
-            _issue(issues, 'node-name', path, 'expected node %r' % schema['name'])
+            _issue(issues, 'node-name', path, 'expected node %r' % schema['name'], schema_path + ('name',))
         if 'style' in schema and value.style != schema['style']:
-            _issue(issues, 'node-style', path, 'expected node body style %r' % schema['style'])
+            _issue(issues, 'node-style', path, 'expected node body style %r' % schema['style'], schema_path + ('style',))
         attr_schema = schema.get('attributes', {'kind': 'map'})
         if 'properties' in schema and 'properties' not in attr_schema:
             attr_schema = dict(attr_schema, properties=schema['properties'])
@@ -556,9 +577,35 @@ def _validate_active(value, schema, path, schema_path, issues, seen, context):
             for index, child in enumerate(value.children):
                 _validate(child, child_schema, path + (index,), schema_path + ('children',), issues, seen, context)
         if len(value.children) < schema.get('min_children', 0):
-            _issue(issues, 'min-children', path, 'node has too few children')
+            _issue(issues, 'min-children', path, 'node has too few children', schema_path + ('min_children',))
         if 'max_children' in schema and len(value.children) > schema['max_children']:
-            _issue(issues, 'max-children', path, 'node has too many children')
+            _issue(issues, 'max-children', path, 'node has too many children', schema_path + ('max_children',))
+
+def _any_of_matches(value, branches, path, schema_path, issues, seen, context):
+    """Return ``(matched, limited)`` for *value* against the ``any_of`` *branches*.
+
+Each alternative is validated into a throwaway collector, so a rejected
+alternative contributes no diagnostics of its own -- alternation reports one
+``any-of`` issue, never one per alternative.  Matching short-circuits on the
+first alternative that accepts.
+
+A resource limit reached inside an alternative is reported separately,
+because it is a fact about the validation rather than about the value --
+reporting ``any-of`` there would claim the value was rejected when it was
+never fully examined.  Mirrors ``any_of_matches`` in serde_axon.
+    """
+    limited = False
+    for index, branch in enumerate(branches):
+        if context.any_of_budget == 0:
+            return (False, True)
+        context.any_of_budget -= 1
+        probe = _IssueCollector(issues.max_issues)
+        _validate(value, branch, path, schema_path + ('any_of', index), probe, seen, context)
+        if not probe:
+            return (True, False)
+        if any((item.code == 'resource-limit-exceeded' for item in probe)):
+            limited = True
+    return (False, limited)
 
 def _validate_mapping(value, schema, path, schema_path, issues, seen, context):
     properties = schema.get('properties', {})
@@ -589,7 +636,7 @@ def _validate_mapping(value, schema, path, schema_path, issues, seen, context):
         if key in properties:
             _validate(item, properties[key], path + (key,), schema_path + ('properties', key), issues, seen, context)
         elif schema.get('additional', True) is False:
-            _issue(issues, 'additional', path + (key,), 'additional key is not permitted')
+            _issue(issues, 'additional', path + (key,), 'additional key is not permitted', schema_path + ('additional',))
         elif isinstance(schema.get('additional'), dict):
             _validate(item, schema['additional'], path + (key,), schema_path + ('additional',), issues, seen, context)
 

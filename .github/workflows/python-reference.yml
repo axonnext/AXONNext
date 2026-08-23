@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - uses: actions/checkout@v7
@@ -93,6 +93,43 @@ jobs:
             dist/
           if-no-files-found: error
 
+  fixture-parity:
+    name: Fixtures reproduce / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor is 3.13: the fixtures record exception type names and
+        # CPython 3.13 renamed `re.error` to `re.PatternError`, so the
+        # checked-in bytes cannot reproduce below it. Python 3.10-3.12 are
+        # supported and run the full suite in `platform-matrix`; they just
+        # cannot regenerate the ground truth. Every version above the floor
+        # runs rather than one pinned version, because a fixture that
+        # reproduces on one interpreter but not another is precisely the drift
+        # this job exists to catch.
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install build tooling
+        # setuptools/wheel because the extensions are built with a direct
+        # `setup.py build_ext`; numpy backs the scientific-array fixtures.
+        run: >-
+          python -m pip install --upgrade
+          pip setuptools wheel "tzdata==2025.1" pyyaml numpy
+      - name: Build the extension modules
+        run: python setup.py build_ext --inplace
+      - name: Regenerate every fixture and byte-compare it
+        # The reproducibility gate: proves the checked-in JSON still comes from
+        # the executable Python reference rather than hand edits, and so that
+        # the two implementations are tested against the same ground truth.
+        # check_fixtures.py puts lib/ on the path for its own subprocesses.
+        run: python serde_axon/tests/check_fixtures.py
+
   rust-crate:
     name: ${{ matrix.os }} / Rust stable
     runs-on: ${{ matrix.os }}
@@ -120,8 +157,9 @@ jobs:
         run: cargo build --all-targets
 
       - name: Run the full test suite
-        # Includes the differential/normative fixtures generated from the
-        # Python reference, so this job also gates byte-for-byte parity.
+        # Checks Rust against the checked-in fixtures. That the fixtures still
+        # match what the Python reference emits is a separate question, gated
+        # by the fixture-parity job below.
         run: cargo test
 
   long-fuzz:
