@@ -8,11 +8,7 @@
 use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
 
-/// Body size above which duplicate detection builds a key index instead of
-/// rescanning every prior key. Ordinary records sit far below it, where a
-/// short linear scan beats allocating a tree; wide bodies cross it and stop
-/// being quadratic.
-const DUPLICATE_INDEX_THRESHOLD: usize = 16;
+use crate::value::DUPLICATE_INDEX_THRESHOLD;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -1670,24 +1666,14 @@ impl<'a> Parser<'a> {
     /// the `set_dedup` compat flag silently drops repeats (baseline pyaxon).
     fn dedup_set(&self, items: &mut Vec<Value>) -> Result<()> {
         if !self.opts.set_dedup() {
-            for i in 0..items.len() {
-                for j in (i + 1)..items.len() {
-                    if items[i] == items[j] {
-                        return Err(
-                            self.err(Category::DuplicateSetElement, "duplicate set element")
-                        );
-                    }
-                }
+            if crate::value::repeated_indices(items).iter().any(|&hit| hit) {
+                return Err(self.err(Category::DuplicateSetElement, "duplicate set element"));
             }
             return Ok(());
         }
-        let mut out: Vec<Value> = Vec::with_capacity(items.len());
-        for v in items.drain(..) {
-            if !out.contains(&v) {
-                out.push(v);
-            }
-        }
-        *items = out;
+        let repeated = crate::value::repeated_indices(items);
+        let mut kept = repeated.iter();
+        items.retain(|_| !kept.next().copied().unwrap_or(false));
         Ok(())
     }
 

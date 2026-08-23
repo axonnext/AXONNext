@@ -5,6 +5,54 @@ All notable changes to `serde_axon` are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this crate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0]
+
+Duplicate detection no longer degrades quadratically, and `Value` gains the
+map lookup it never had. A minor release: the additions are additive and no
+existing behaviour changes.
+
+### Fixed
+
+- **Duplicate detection was quadratic in four places** — `put_pair` while
+  parsing a map, `dedup_set` while parsing a set, and `validate_write` for both
+  map keys and brace-node attribute names. Each rescanned everything that came
+  before, so a body of n distinct entries cost n(n-1)/2 comparisons.
+
+  This is a resource-exhaustion hole rather than only a slow path. Section 16's
+  `max_container` bounds the entry count, not the work spent per entry, so a
+  document the parser accepts as conforming could occupy it indefinitely. A
+  32,000-key map took 1,805 ms to parse; the default limit of 1,048,576 entries
+  extrapolates to roughly 1,900 seconds. Strict duplicate rejection and
+  mandatory resource limits are both advertised safety properties, and the
+  duplicate check was the part that did not hold.
+
+  Small bodies keep the pairwise scan, which beats any index and is where
+  ordinary records live. Larger ones build an index once: a key-to-position map
+  while parsing, a name set while validating, and for sets a grouping key that
+  equal elements are guaranteed to share. Elements the key cannot describe —
+  anything holding a NaN, which equals nothing including itself, and compound
+  values whose keys would have to mirror structural equality exactly — stay on
+  the pairwise path, which is sound because such a value can never equal one
+  that was grouped.
+
+  Measured on one machine: a 4,000-key map parses in 2.15 ms against 17.2 ms
+  and writes in 0.61 ms against 14.97 ms; at 32,000 keys parsing is 19.6 ms
+  against 1,805 ms. Both paths now scale at about 2.1x per doubling instead of
+  4-5x. Ordinary records do not regress — 1,000 five-field records serialise in
+  0.532 ms against 0.573 ms — because small bodies never allocate an index.
+
+  Insertion order, the `last_wins` replacement position, which duplicate is
+  reported, and error offsets are all unchanged.
+
+### Added
+
+- **`Value::get`, `Value::entries` and `Value::position_of`.** `Value` had no
+  lookup at all, so every caller wrote its own scan. These give one shared
+  implementation with the right key semantics. Both lookups are linear, and say
+  so: map bodies are pair vectors with no index, so a loop of lookups over one
+  wide map is still quadratic overall. Callers doing many lookups against the
+  same map should walk `entries` once and build their own index.
+
 ## [1.1.1]
 
 A documentation and test release. No behaviour changed: the public API is

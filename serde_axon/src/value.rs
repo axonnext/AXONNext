@@ -8,6 +8,7 @@
 //! and decimal scale.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -288,6 +289,46 @@ pub enum Value {
 }
 
 impl Value {
+    /// The entries of a map or ordered map, if this is one.
+    ///
+    /// Both kinds are stored as an insertion-ordered pair vector, so this is
+    /// the shape callers walk when they need source order.
+    pub fn entries(&self) -> Option<&[(Value, Value)]> {
+        match self {
+            Value::Map(pairs) | Value::OrderedMap(pairs) => Some(pairs),
+            _ => None,
+        }
+    }
+
+    /// Look up a string key in a map or ordered map, or `None` for any other
+    /// kind and for a key that is absent.
+    ///
+    /// AXON map keys are always strings (§3.7), so a `&str` is the whole key
+    /// space; a key that is present but bound to a non-string key value cannot
+    /// occur in a parsed document.
+    ///
+    /// The scan is **linear** in the number of entries. `Value` holds map
+    /// bodies as a pair vector with no index, so a loop of lookups over one
+    /// wide map is quadratic overall. Walk [`Value::entries`] once and build
+    /// whatever index suits, rather than calling this repeatedly against the
+    /// same map.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.entries()?.iter().find_map(|(candidate, value)| {
+            matches!(candidate, Value::String(text) if text == key).then_some(value)
+        })
+    }
+
+    /// Position of a string key within [`Value::entries`], if present.
+    ///
+    /// Useful when the caller wants the entry's source order, or intends to
+    /// replace the bound value in place. Linear, for the reason [`Value::get`]
+    /// gives.
+    pub fn position_of(&self, key: &str) -> Option<usize> {
+        self.entries()?
+            .iter()
+            .position(|(candidate, _)| matches!(candidate, Value::String(text) if text == key))
+    }
+
     /// Returns the value as an `i128` if it is an integer that fits.
     pub fn as_i128(&self) -> Option<i128> {
         match self {
@@ -513,4 +554,207 @@ fn resolve_pairs(
         ));
     }
     Ok(out)
+}
+
+/// Body size above which duplicate detection builds an index instead of
+/// rescanning what came before. Ordinary records and small sets sit far below
+/// it, where a short pairwise scan beats allocating a tree; wide bodies cross
+/// it and stop being quadratic.
+pub(crate) const DUPLICATE_INDEX_THRESHOLD: usize = 16;
+
+/// Mark each element that repeats an earlier one.
+///
+/// Small collections are scanned pairwise, which is what they were doing
+/// already and is cheaper than any index. Larger ones are grouped by
+/// [`dedup_key`] so that only plausible matches are compared; elements the key
+/// cannot describe keep the pairwise path among themselves, which is sound
+/// because such a value can never equal one that was grouped.
+pub(crate) fn repeated_indices(items: &[Value]) -> Vec<bool> {
+    let mut repeated = alloc::vec![false; items.len()];
+    if items.len() <= DUPLICATE_INDEX_THRESHOLD {
+        for index in 0..items.len() {
+            for earlier in 0..index {
+                if !repeated[earlier] && items[index] == items[earlier] {
+                    repeated[index] = true;
+                    break;
+                }
+            }
+        }
+        return repeated;
+    }
+    let mut groups: BTreeMap<Vec<u8>, Vec<usize>> = BTreeMap::new();
+    let mut ungrouped: Vec<usize> = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let kept = match dedup_key(item) {
+            Some(key) => groups.entry(key).or_default(),
+            None => &mut ungrouped,
+        };
+        if kept.iter().any(|&earlier| items[earlier] == *item) {
+            repeated[index] = true;
+        } else {
+            kept.push(index);
+        }
+    }
+    repeated
+}
+
+/// A grouping key that values comparing equal are guaranteed to share.
+///
+/// Duplicate detection over a wide set is quadratic if every element is
+/// compared with every earlier one. Grouping by this key first makes the
+/// common cases linear, and it is sound in exactly one direction: two values
+/// that are equal always produce the same key, so a duplicate can never be
+/// missed. Distinct values may share a key, which costs one comparison and
+/// nothing else.
+///
+/// `None` means the value cannot be grouped and must stay on the pairwise
+/// path. That covers two situations:
+///
+/// * anything containing a NaN, in either the float or the decimal form.
+///   `Vec` compares elementwise, so a single NaN makes the whole value unequal
+///   to everything including itself, and such a value is never a duplicate;
+/// * compound values, whose keys would have to mirror the derived structural
+///   equality of `Temporal`, `Node`, `Link` and `Anchor` exactly. A scalar can
+///   never equal a compound, so leaving them ungrouped changes no outcome.
+pub(crate) fn dedup_key(value: &Value) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    match value {
+        Value::Null => out.push(0x00),
+        Value::Undefined => out.push(0x01),
+        Value::Bool(flag) => {
+            out.push(0x02);
+            out.push(u8::from(*flag));
+        }
+        // Integers are held as canonical decimal text and compare as strings.
+        Value::Int(text) => {
+            out.push(0x03);
+            out.extend_from_slice(text.as_bytes());
+        }
+        Value::String(text) => {
+            out.push(0x04);
+            out.extend_from_slice(text.as_bytes());
+        }
+        Value::Bytes(bytes) => {
+            out.push(0x05);
+            out.extend_from_slice(bytes);
+        }
+        Value::Ref(label) => {
+            out.push(0x06);
+            out.extend_from_slice(label.as_bytes());
+        }
+        Value::Float(number) => {
+            if number.is_nan() {
+                return None;
+            }
+            out.push(0x07);
+            // IEEE makes -0.0 == 0.0, so they must not be told apart here.
+            let normalised = if *number == 0.0 { 0.0f64 } else { *number };
+            out.extend_from_slice(&normalised.to_bits().to_be_bytes());
+        }
+        Value::Decimal(decimal) => {
+            out.push(0x08);
+            match decimal {
+                Decimal::NaN => return None,
+                Decimal::Infinity => out.push(0x01),
+                Decimal::NegInfinity => out.push(0x02),
+                // Mirror `PartialEq for Decimal`: `Finite` compares on numeric
+                // parts, `ScaledFinite` on exponent plus signed digits, and the
+                // two variants never compare equal to each other.
+                Decimal::Finite { mantissa, exponent } => {
+                    out.push(0x03);
+                    let (negative, digits, scale) = decimal_numeric_parts(mantissa, *exponent);
+                    out.push(u8::from(negative));
+                    out.extend_from_slice(digits.as_bytes());
+                    out.push(0xff);
+                    out.extend_from_slice(&scale.to_be_bytes());
+                }
+                Decimal::ScaledFinite { mantissa, exponent } => {
+                    out.push(0x04);
+                    let (negative, digits) = decimal_signed_digits(mantissa);
+                    out.push(u8::from(negative));
+                    out.extend_from_slice(digits.as_bytes());
+                    out.push(0xff);
+                    out.extend_from_slice(&exponent.to_be_bytes());
+                }
+            }
+        }
+        _ => return None,
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod dedup_key_tests {
+    use super::*;
+    use crate::parser::Options;
+
+    /// Values that are cheap to write down, including every form whose
+    /// equality is hand-written or non-reflexive.
+    fn corpus() -> Vec<Value> {
+        let text = concat!(
+            "[null true false 0 1 -1 999999999999999999999999 ",
+            r#""" "a" "ab" "#,
+            "0.0 -0.0 1.0 -1.0 1.5 ",
+            "0D -0D 0.0D 0.00D 1D 1.0D 1.00D ",
+            "[] [1] [1 2] () (1) ",
+            "^2026-01-01 ^2026-01-02]"
+        );
+        match crate::from_str_stream_with(text, Options::default()) {
+            Ok(values) => match values.into_iter().next() {
+                Some(Value::List(items)) => items,
+                other => panic!("corpus must parse to one list, got {other:?}"),
+            },
+            Err(error) => panic!("corpus must parse: {error}"),
+        }
+    }
+
+    /// The grouping is sound in exactly one direction. Equal values must never
+    /// be separated, because a separated pair is a duplicate that would go
+    /// unrejected. Unequal values may collide, which costs one comparison.
+    #[test]
+    fn equal_values_are_never_separated() {
+        let values = corpus();
+        assert!(values.len() > 20, "corpus should be broad");
+        let mut equal_pairs = 0usize;
+        for (i, left) in values.iter().enumerate() {
+            for (j, right) in values.iter().enumerate() {
+                if left != right {
+                    continue;
+                }
+                equal_pairs += 1;
+                assert_eq!(
+                    dedup_key(left),
+                    dedup_key(right),
+                    "{i} and {j} are equal but group apart: {left:?} vs {right:?}"
+                );
+            }
+        }
+        assert!(equal_pairs > 0, "corpus must contain equal pairs");
+    }
+
+    /// A NaN never equals anything, so it is never a duplicate and must stay
+    /// off the grouped path rather than collecting into one huge bucket.
+    #[test]
+    fn non_reflexive_values_are_left_ungrouped() {
+        for source in ["?", "?D"] {
+            let value = crate::from_str_stream_with(source, Options::default()).unwrap()[0].clone();
+            assert!(value != value, "{source} must not equal itself");
+            assert!(dedup_key(&value).is_none(), "{source} must stay pairwise");
+        }
+    }
+
+    /// Crossing the index threshold must not change which documents are
+    /// accepted.
+    #[test]
+    fn a_wide_set_still_rejects_its_duplicate() {
+        let unique = (0..500)
+            .map(|i| i.to_string())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let accepted = alloc::format!("{{{unique}}}");
+        assert!(crate::from_str_stream_with(&accepted, Options::default()).is_ok());
+        let rejected = alloc::format!("{{{unique} 250}}");
+        let error = crate::from_str_stream_with(&rejected, Options::default()).unwrap_err();
+        assert_eq!(error.category().as_str(), "duplicate-set-element");
+    }
 }

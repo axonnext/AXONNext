@@ -30,7 +30,7 @@ assert_eq!(p, back);
 
 ```toml
 [dependencies]
-serde_axon = "1.1.1"
+serde_axon = "1.2.0"
 serde = { version = "1.0", features = ["derive"] }
 ```
 
@@ -255,7 +255,7 @@ envelopes are `#![no_std]` + `alloc`, so the crate runs on embedded and WASM
 targets:
 
 ```toml
-serde_axon = { version = "1.1.1", default-features = false, features = ["alloc"] }
+serde_axon = { version = "1.2.0", default-features = false, features = ["alloc"] }
 ```
 
 | feature | default | effect |
