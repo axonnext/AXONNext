@@ -7,10 +7,11 @@ this crate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [1.1.1]
 
-A test-only release. The library is byte-for-byte identical to 1.1.0 -- nothing
-under `src/` changed, the public API is unchanged, and no behaviour moved. It
-exists because the packaged crate carries `tests/`, and two files there needed
-to change; crates.io versions are immutable, so shipping them means a version.
+A documentation and test release. No behaviour changed: the public API is
+unchanged, and every difference under `src/` is comment prose, so the compiled
+library is equivalent to 1.1.0. It exists because the packaged crate carries
+`tests/` and its own documentation, both needed to change, and crates.io
+versions are immutable -- so shipping them means a version.
 
 - **The differential suite now says what it actually asserts.** Its
   documentation claimed it compared the accept/reject decision, the canonical
@@ -29,6 +30,17 @@ to change; crates.io versions are immutable, so shipping them means a version.
   this crate's suite reads `error_kind`, which was already stable -- so
   recording the canonical name leaves the checked-in bytes untouched while
   letting 3.11 and 3.12 reproduce them too.
+
+- **Comment prose is Canadian/British, source code is American.** The split is
+  now applied consistently: identifiers, string literals, error messages, and
+  profile ids keep American spelling, while comments and documentation do not.
+  Serde trait names, the `draft-ietf-cbor-serialization` identifier, and the
+  RFC 8785 title are code and keep their own spelling. No compiled behaviour is
+  affected.
+
+- **AXON Schema `any_of` is specified.** The keyword shipped in 1.1.0 and was
+  defined nowhere: SPEC section 18 now carries its shape and its alternation
+  semantics, matching what this crate already implemented.
 
 The Python reference is released separately as axonnext 1.0.1, which fixes
 three places where it diverged from this crate: a missing schema `any_of`,
