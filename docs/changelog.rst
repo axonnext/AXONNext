@@ -42,10 +42,18 @@ History of changes
    ``re.PatternError``).  Regeneration still floors at 3.11 because ``re``
    gained possessive quantifiers and ``urlsplit`` tightened scheme parsing in
    that version; 3.10 remains supported and runs the full suite.
+#. AXON Schema ``any_of`` is now specified.  The keyword shipped in
+   ``serde_axon`` 1.1.0 and is implemented here, yet was defined nowhere: the
+   specification is the only place schema keywords are given, and its
+   keyword-shape sentence omitted it.  SPEC section 18 now carries the shape
+   and the alternation semantics.
+#. Spelling follows one rule: Canadian/British in documentation and comments,
+   American in source code.  Identifiers, string literals, error messages, and
+   profile ids are untouched, so nothing observable changed.
 #. ``serde_axon`` needs no behavioural change: every fix above moves this
-   reference toward the crate, which did not move.  It is released alongside
-   as 1.1.1, a test-only version carrying two changes under ``tests/`` (which
-   the packaged crate includes) with an identical library.
+   reference toward the crate, which did not move.  It is released alongside as
+   1.1.1, a documentation and test version whose compiled library is equivalent
+   to 1.1.0.
 
 **1.0.0**
 
