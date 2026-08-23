@@ -1,7 +1,7 @@
 //! A hand-written recursive-descent parser for AXON 2026 Core text, producing
 //! [`Value`]. Grammar-generator crates fight AXON's context (maximal-munch
 //! numbers, the numeric no-adjacency rule, caret temporals), so the parser is
-//! written directly to strictly standardize the ingestion pipeline. Error
+//! written directly to strictly standardise the ingestion pipeline. Error
 //! categories match the reference implementation precisely, providing a
 //! rigorous and fail-safe parsing architecture.
 
@@ -424,7 +424,7 @@ impl<'a> Parser<'a> {
         Error::new_with_span(cat, msg, self.pos, self.pos, self.line, self.col)
     }
 
-    /// Identifier name-start test, honoring `python_name_classes` (§9.1).
+    /// Identifier name-start test, honouring `python_name_classes` (§9.1).
     fn name_start(&self, c: char) -> bool {
         if self.opts.python_name_classes() {
             is_py_name_start(c)
@@ -433,7 +433,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Identifier name-continue test, honoring `python_name_classes` (§9.1).
+    /// Identifier name-continue test, honouring `python_name_classes` (§9.1).
     fn name_continue(&self, c: char) -> bool {
         if self.opts.python_name_classes() {
             is_py_name_continue(c)
@@ -1318,7 +1318,7 @@ impl<'a> Parser<'a> {
             // Terminate on the structural set the Python reference uses, and
             // absorb everything else into the run for `parse_temporal_text`
             // to reject. An allow-list ended the token at the first character
-            // it did not recognize, so `^2026-01-01@` reported
+            // it did not recognise, so `^2026-01-01@` reported
             // `unexpected-token` -- "there is a stray @" -- where the
             // reference reports `invalid-temporal`: the temporal itself is
             // malformed, which is the more useful thing to say. This diverged
@@ -1388,7 +1388,7 @@ impl<'a> Parser<'a> {
                         // duplicates the accumulated buffer here and then
                         // appends a lone backslash. Verified against the legacy
                         // loader in this tree; §19.1 requires compat flags to
-                        // reproduce ground-truthed legacy behavior, warts and
+                        // reproduce ground-truthed legacy behaviour, warts and
                         // all, so this is deliberate rather than an oversight.
                         // The duplication is exponential in the number of
                         // continuations, so enforce `max_string` here -- the
@@ -1407,7 +1407,7 @@ impl<'a> Parser<'a> {
                 }
                 if self.opts.legacy_escapes() {
                     // Legacy pyaxon kept the backslash and the escaped
-                    // character literally, recognizing no escape table at all.
+                    // character literally, recognising no escape table at all.
                     out.push('\\');
                     out.push(e);
                     self.bump();
@@ -1454,7 +1454,7 @@ impl<'a> Parser<'a> {
                     }
                 }
             } else if c == '\r' {
-                // Literal CR and CRLF normalize to one LF in semantic strings.
+                // Literal CR and CRLF normalise to one LF in semantic strings.
                 out.push('\n');
                 self.bump();
                 if self.peek() == Some('\n') {
@@ -1467,7 +1467,7 @@ impl<'a> Parser<'a> {
                 && !self.opts.lax_strings()
             {
                 // The reference (and spec §17.2, which has no `invalid-string`)
-                // categorizes a raw C0 control in a string as `invalid-escape`.
+                // categorises a raw C0 control in a string as `invalid-escape`.
                 return Err(self.err(
                     Category::InvalidEscape,
                     "unescaped control character in string",
@@ -2299,7 +2299,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Parses a sequence-style node body (tuple or list style) and processes its child elements.
-    /// Handles the specialized document-link resolution if the `doc_link` profile is enabled.
+    /// Handles the specialised document-link resolution if the `doc_link` profile is enabled.
     fn parse_node_seq(
         &mut self,
         depth: u32,
@@ -2389,10 +2389,10 @@ fn python_string_repr(value: &str) -> String {
     output
 }
 
-/// Standardizes the string representation of an integer, eliminating redundancies such as `-0`.
+/// Standardises the string representation of an integer, eliminating redundancies such as `-0`.
 /// Ensures canonical formatting for the internal integer value.
 fn normalize_int(raw: &str) -> String {
-    // raw has no separators; canonicalize -0 to 0 and strip a leading + (none).
+    // raw has no separators; canonicalise -0 to 0 and strip a leading + (none).
     if raw == "-0" {
         "0".to_string()
     } else {
@@ -2733,7 +2733,7 @@ fn indented_name(text: &str) -> bool {
         })
 }
 
-/// Days in a Gregorian month, honoring leap years -- the check that makes
+/// Days in a Gregorian month, honouring leap years -- the check that makes
 /// `^2026-02-30` and `^2026-04-31` the errors they are.
 fn days_in_month(year: i32, month: u8) -> u8 {
     match month {
@@ -3023,7 +3023,7 @@ fn find_offset_sign(s: &str) -> Option<usize> {
 }
 
 /// Evaluates a numeric time zone offset in hours and minutes.
-/// Normalizes the offset into a signed integer representing the total minutes.
+/// Normalises the offset into a signed integer representing the total minutes.
 fn parse_offset(s: &str, lax: bool) -> core::result::Result<i32, String> {
     let sign = match s.as_bytes().first() {
         Some(b'+') => 1,

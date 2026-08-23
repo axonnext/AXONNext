@@ -78,9 +78,9 @@ inventory/item{
   formatting edits, and graph-aware document symbols over the lossless CST.
 - **Binary AXON** -- compact and canonical CBOR-profile codecs for the complete
   AXON value model, including graph identity and CID-ready canonical bytes.
-- **AXON Schema 2026** -- schema/node normalisation, a governed local module
-  registry, structured diagnostics, resource limits, and safe regular-expression
-  patterns with no network resolution.
+- **AXON Schema 2026** -- schema/node normalisation, `any_of` alternation, a
+  governed local module registry, structured diagnostics, resource limits, and
+  safe regular-expression patterns with no network resolution.
 - **Scientific and secured streams** -- checked `Array{shape type data order}`
   layouts and a fail-stop `StreamStart`/`StreamEnd` envelope validator.
 - **Serde `Serializer` / `Deserializer`** -- anything deriving `Serialize` /

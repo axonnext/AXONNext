@@ -242,7 +242,7 @@ Core AXON is the always-on baseline; richer behaviour is opt-in.
 
 ## Implementations
 
-- **`axonnext`** -- the Python reference (this package), 3.10-3.13. Defines the
+- **`axonnext`** -- the Python reference (this package), 3.10-3.14. Defines the
   behaviour everything else is measured against.
 - **`serde_axon`** -- a `no_std`-friendly Rust crate, verified **1:1** with
   axonnext by a differential conformance suite.

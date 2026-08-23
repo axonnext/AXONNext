@@ -87,7 +87,7 @@ pub fn to_string_stream_with(values: &[Value], options: WriteOptions) -> Result<
 
 /// Emit `value` as Canonical AXON text (§14): deterministic, key-sorted.
 ///
-/// Under the Graph profile, canonical form also normalizes anchors and
+/// Under the Graph profile, canonical form also normalises anchors and
 /// references (§14): an anchor whose label is never referenced, or that binds a
 /// scalar, is inlined (the wrapper and label vanish); an anchor that binds a
 /// composite and is referenced keeps its identity but is relabeled to a
@@ -104,9 +104,9 @@ pub fn to_string_canonical(value: &Value) -> Result<String> {
 
 /// Emit an ordered AXON document stream in Canonical AXON form.
 ///
-/// Graph labels are analyzed and normalized across the complete stream. This
+/// Graph labels are analyzed and normalised across the complete stream. This
 /// distinction matters when an anchor is one top-level value and a later
-/// top-level value references it: independently canonicalizing each value
+/// top-level value references it: independently canonicalising each value
 /// would lose that shared identity. Top-level values are separated by a single
 /// line feed; an empty slice emits an empty document.
 pub fn to_string_stream_canonical(values: &[Value]) -> Result<String> {
@@ -995,7 +995,7 @@ fn write_float(out: &mut String, f: f64) {
 /// (RFC 8785) and AXON §14.3 both adopt: positional for `1e-6 <= |x| < 1e21`,
 /// exponent form outside that window.
 ///
-/// Rust's `Display` never emits exponent form, so `1e21` would canonicalize to
+/// Rust's `Display` never emits exponent form, so `1e21` would canonicalise to
 /// `1000000000000000000000.0` and disagree with the reference -- and therefore
 /// produce a different CID for the same value. `{:e}` gives the same shortest
 /// round-trip digits Python's `repr` does, which is the input this layout needs.
