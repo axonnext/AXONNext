@@ -1,7 +1,18 @@
 //! Differential conformance: for every case in `differential.json` (generated
 //! from the pyaxon 2026 reference by `gen_differential.py`), assert that
 //! serde_axon reaches the *same* outcome -- the same accept/reject decision, the
-//! same canonical bytes on accept, and the same error category on reject.
+//! same canonical bytes on accept, and the same error category *and message*
+//! on reject.
+//!
+//! Comparing the message is deliberately stricter than the specification.
+//! AXON 2026 SPEC 17.1 makes the category id API and explicitly does not
+//! extend that to message text, so no *caller* may rely on the wording. That
+//! is a statement about the public contract, not a licence for the two
+//! implementations to word the same failure differently: a single input must
+//! produce a single diagnostic whichever implementation the user reached for.
+//! This assertion is what keeps that true, so changing any message is a
+//! coordinated change -- both implementations plus a regenerated fixture,
+//! never one side alone.
 //!
 //! The audit's root cause was that each implementation only ran its own suite,
 //! so divergences on unshared surfaces stayed invisible. This test closes that

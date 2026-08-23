@@ -1,6 +1,52 @@
 History of changes
 ------------------
 
+**1.0.1**
+
+#. AXON Schema ``any_of``: the Python reference now implements the alternation
+   keyword that ``serde_axon`` and the shared conformance fixtures already
+   expected.  A schema carrying ``any_of`` previously failed normalisation as
+   an unknown keyword.  Alternatives are evaluated independently and a rejected
+   alternative contributes no diagnostics of its own, so alternation reports a
+   single ``any-of`` issue rather than one per branch.  Nested alternation
+   costs 2**d evaluations, so the cost carries its own budget
+   (``MAX_ANY_OF_EVALUATIONS``, equal to ``DEFAULT_MAX_ANY_OF`` in
+   ``serde_axon``); exhausting it reports ``resource-limit-exceeded`` rather
+   than ``any-of``, because a value that was never fully examined has not been
+   rejected.
+#. Validation diagnostics for ``exclusive_minimum``, ``exclusive_maximum``,
+   ``min_length``, ``max_length``, ``pattern``, ``min_items``, ``max_items``,
+   ``min_children``, ``max_children``, ``name``, ``style``, and ``additional``
+   now carry the schema path of the keyword that rejected the value, which they
+   previously left empty.  A report could not say which keyword failed.
+#. No language, canonical, profile, or binary behaviour changed, and the
+   checked-in conformance fixtures are unchanged: they now regenerate
+   byte-for-byte from the Python reference again.  That reproducibility check
+   (``serde_axon/tests/check_fixtures.py``) runs in CI as its own job, which is
+   how the two omissions above would have been caught.
+#. Temporal diagnostics are now AXON's own text rather than the host
+   interpreter's.  ``_parse_date`` passed ``datetime``'s ``ValueError`` message
+   straight through as the ``invalid-temporal`` message, so a normative
+   diagnostic depended on the CPython version: 3.14 reworded that text (``day
+   is out of range for month`` became ``day 30 must be in range 1..28 for month
+   2 in year 2026``), which silently diverged from ``serde_axon``, whose
+   ``parse_date`` hardcodes the original wording.  The year, month, and day
+   checks are now explicit and mirror ``serde_axon`` exactly, so the same
+   document yields the same diagnostic on every interpreter.  No message
+   changed on 3.10-3.13, and the conformance fixtures are unchanged.
+#. CPython 3.14 is supported and tested.  The fixture-reproducibility job runs
+   on every interpreter at or above its floor rather than one pinned version,
+   which is what surfaced the temporal divergence above.  That floor is now
+   3.11 rather than 3.13: the fixtures no longer record the interpreter's own
+   spelling of an exception type (CPython 3.13 renamed ``re.error`` to
+   ``re.PatternError``).  Regeneration still floors at 3.11 because ``re``
+   gained possessive quantifiers and ``urlsplit`` tightened scheme parsing in
+   that version; 3.10 remains supported and runs the full suite.
+#. ``serde_axon`` needs no behavioural change: every fix above moves this
+   reference toward the crate, which did not move.  It is released alongside
+   as 1.1.1, a test-only version carrying two changes under ``tests/`` (which
+   the packaged crate includes) with an identical library.
+
 **1.0.0**
 
 #. First stable release of the AXON 2026 continuation (AXON Next v1). It

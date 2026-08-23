@@ -11,10 +11,10 @@ name: Publish pyaxon to PyPI
 #
 # TAG PREFIX: this repository ships two independently versioned packages, so a
 # release tag names the package it releases -- `axonnext-v1.0.1` here,
-# `serde_axon-v1.1.0` for the crate. Without the guard below, both publishers
-# woke for every release: publishing serde_axon 1.1.0 made this workflow
-# rebuild axonnext at its unchanged 1.0.0 and fail, because PyPI will not
-# accept a version it already holds. `workflow_dispatch` stays unguarded so a
+# `serde_axon-v1.1.1` for the crate. Without the guard below, both publishers
+# woke for every release: publishing the crate made this workflow rebuild
+# axonnext at its unchanged version and fail, because PyPI will not accept a
+# version it already holds. `workflow_dispatch` stays unguarded so a
 # release can always be run by hand.
 #
 # For a token-only first release instead, you can delete the `wheels` job and

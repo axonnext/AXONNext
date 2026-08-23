@@ -247,7 +247,7 @@ Core AXON is the always-on baseline; richer behaviour is opt-in.
 - **`serde_axon`** -- a `no_std`-friendly Rust crate, verified **1:1** with
   axonnext by a differential conformance suite.
 
-Both are at **v1.0.0**.
+axonnext is at **v1.0.1**; serde_axon is at **v1.1.1**.
 
 ## Quick start
 
