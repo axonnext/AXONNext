@@ -6,3 +6,7 @@ Cython>=3.0
 # PyYAML backs the JSON/YAML benchmark test.
 tzdata==2025.1
 PyYAML
+# Regenerating the Rust fixtures (serde_axon/tests/check_fixtures.py) needs
+# numpy for the scientific-array vectors; test_features.py skips its array
+# test without it.
+numpy

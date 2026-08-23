@@ -4,6 +4,9 @@ from collections import OrderedDict
 from datetime import date
 from decimal import Decimal
 import unittest
+from unittest import mock
+
+from axon2 import schema2026
 
 from axon2 import (
     AxonSet, NanoDateTime, NanoTime, Node, Options, ScaledDecimal,
@@ -11,8 +14,9 @@ from axon2 import (
     canonical2026, dumps2026, load_schema2026, loads2026,
     cid2026, diagnostics2026, document_symbols2026, format_cst2026,
     formatting_edits2026, hover2026, migrate_indented2026, parse_cst2026,
-    validate2026, verify_cid2026,
+    normalize_schema, validate2026, verify_cid2026,
 )
+from axon2.v2026 import Axon2026Error
 
 
 class CstTests(unittest.TestCase):
@@ -205,6 +209,121 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(validate2026((1, 2), schema))
         set_schema = {'kind': 'set', 'items': {'kind': 'int', 'minimum': 0}}
         self.assertEqual(validate2026(AxonSet([1, 2]), set_schema), [])
+
+    def test_any_of_accepts_a_matching_alternative(self):
+        schema = {'kind': 'map', 'any_of': [{'required': ['startDate']},
+                                            {'required': ['endDate']}]}
+        self.assertEqual(validate2026({'startDate': 'a'}, schema), [])
+        self.assertEqual(validate2026({'endDate': 'b'}, schema), [])
+        self.assertEqual(validate2026({'startDate': 'a', 'endDate': 'b'}, schema), [])
+        nested = {'any_of': [{'any_of': [{'kind': 'int'}, {'kind': 'float'}]},
+                             {'kind': 'string'}]}
+        self.assertEqual(validate2026(2.5, nested), [])
+
+    def test_any_of_reports_one_issue_not_one_per_alternative(self):
+        # A rejected alternative contributes no diagnostics of its own, so the
+        # report names the alternation rather than leaking every branch's
+        # complaints.
+        schema = {'kind': 'map', 'any_of': [{'required': ['startDate']},
+                                            {'required': ['endDate']}]}
+        issues = validate2026({}, schema)
+        self.assertEqual([issue.code for issue in issues], ['any-of'])
+        self.assertEqual(issues[0].schema_path, ('any_of',))
+        self.assertEqual(issues[0].message,
+                         'value does not match any permitted alternative')
+
+    def test_any_of_composes_with_sibling_keywords(self):
+        schema = {'kind': 'map', 'required': ['id'],
+                  'any_of': [{'required': ['a']}, {'required': ['b']}]}
+        self.assertEqual([issue.code for issue in validate2026({'a': 1}, schema)],
+                         ['required'])
+        self.assertEqual({issue.code for issue in validate2026({}, schema)},
+                         {'required', 'any-of'})
+
+    def test_any_of_shape_is_governed(self):
+        for bad in ({'any_of': []}, {'any_of': {}}, {'any_of': 'x'}):
+            with self.assertRaises(ValueError) as caught:
+                normalize_schema(bad)
+            self.assertEqual(str(caught.exception),
+                             'any_of must be a non-empty sequence of schemas')
+        with self.assertRaises(TypeError):
+            normalize_schema({'any_of': [{'kind': 'int'}, 1]})
+
+    def test_any_of_evaluations_are_budgeted(self):
+        # Alternatives are explored independently, so nested alternation costs
+        # 2**d evaluations. Exhausting the budget is a fact about the
+        # validation, not about the value: it must not claim the value was
+        # rejected when it was never fully examined.
+        schema = {'any_of': [{'kind': 'string'}, {'kind': 'bool'}]}
+        with mock.patch.object(schema2026, 'MAX_ANY_OF_EVALUATIONS', 1):
+            issues = validate2026(1, schema)
+        self.assertEqual([issue.code for issue in issues], ['resource-limit-exceeded'])
+        self.assertEqual(issues[0].schema_path, ('any_of',))
+        # The shipped budget is part of the cross-implementation contract: it
+        # must stay equal to DEFAULT_MAX_ANY_OF in serde_axon.
+        self.assertEqual(schema2026.MAX_ANY_OF_EVALUATIONS, 100000)
+
+    def test_every_diagnostic_names_the_keyword_that_rejected_the_value(self):
+        # Without a schema path a report cannot say which keyword failed.
+        cases = [
+            (5, {'exclusive_minimum': 5}, 'exclusive-minimum', ('exclusive_minimum',)),
+            (5, {'exclusive_maximum': 5}, 'exclusive-maximum', ('exclusive_maximum',)),
+            ('', {'kind': 'string', 'min_length': 1}, 'min-length', ('min_length',)),
+            ('xy', {'kind': 'string', 'max_length': 1}, 'max-length', ('max_length',)),
+            ('x', {'kind': 'string', 'pattern': '^y$'}, 'pattern', ('pattern',)),
+            ([], {'kind': 'list', 'min_items': 1}, 'min-items', ('min_items',)),
+            ([1, 2], {'kind': 'list', 'max_items': 1}, 'max-items', ('max_items',)),
+            ({'a': 1}, {'kind': 'map', 'additional': False}, 'additional', ('additional',)),
+        ]
+        for value, schema, code, schema_path in cases:
+            with self.subTest(code=code):
+                issues = validate2026(value, schema)
+                self.assertEqual([issue.code for issue in issues], [code])
+                self.assertEqual(issues[0].schema_path, schema_path)
+
+    def test_node_diagnostics_name_the_keyword_that_rejected_the_value(self):
+        node = loads2026('person{}')[0]
+        cases = [
+            ({'kind': 'node', 'name': 'other'}, 'node-name', ('name',)),
+            ({'kind': 'node', 'style': 'tuple'}, 'node-style', ('style',)),
+            ({'kind': 'node', 'min_children': 1}, 'min-children', ('min_children',)),
+        ]
+        for schema, code, schema_path in cases:
+            with self.subTest(code=code):
+                issues = validate2026(node, schema)
+                self.assertEqual([issue.code for issue in issues], [code])
+                self.assertEqual(issues[0].schema_path, schema_path)
+        parent = loads2026('person{child{} child{}}')[0]
+        issues = validate2026(parent, {'kind': 'node', 'max_children': 1})
+        self.assertEqual([issue.code for issue in issues], ['max-children'])
+        self.assertEqual(issues[0].schema_path, ('max_children',))
+
+
+class TemporalDiagnosticTests(unittest.TestCase):
+    def test_date_diagnostics_are_axon_owned_not_the_interpreters(self):
+        # These messages were once datetime's ValueError text, passed straight
+        # through. CPython reworded that text in 3.14, so the same document
+        # produced different diagnostics on different interpreters and stopped
+        # matching serde_axon, which hardcodes the wording asserted here. The
+        # differential conformance fixture compares these strings byte for
+        # byte, so they must come from AXON rather than from the host.
+        cases = [
+            ('^2026-02-30', 'day is out of range for month'),
+            ('^2026-04-31', 'day is out of range for month'),
+            ('^2026-13-01', 'month must be in 1..12'),
+            ('^0000-01-01', 'year 0 is out of range'),
+        ]
+        for source, message in cases:
+            with self.subTest(source=source):
+                with self.assertRaises(Axon2026Error) as caught:
+                    loads2026(source)
+                self.assertEqual(caught.exception.category, 'invalid-temporal')
+                self.assertEqual(caught.exception.args[0], message)
+
+    def test_valid_dates_at_the_bounds_still_parse(self):
+        for source in ('^0001-01-01', '^9999-12-31', '^2024-02-29'):
+            with self.subTest(source=source):
+                self.assertEqual(len(loads2026(source)), 1)
 
 
 class CanonicalGraphTests(unittest.TestCase):

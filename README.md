@@ -9,7 +9,7 @@ exact decimals, real dates, sets and tuples, named records, binary, and a
 deterministic canonical form -- with two verified 1:1 implementations.
 
 [![spec](https://img.shields.io/badge/spec-AXON%202026-4c6ef5)](spec/AXON_2026_SPEC.md)
-[![axonnext](https://img.shields.io/badge/axonnext-1.0.0-3776ab)](docs/guide.md)
+[![axonnext](https://img.shields.io/badge/axonnext-1.0.1-3776ab)](docs/guide.md)
 [![serde_axon](https://img.shields.io/badge/serde__axon-1.1.0-dea584)](serde_axon)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license--lineage)
 
@@ -155,7 +155,7 @@ lives in [`comparison/axon_2026_comparison.html`](comparison/axon_2026_compariso
   language spec (revision 5), with the [Binary AXON](spec/AXON_2026_BINARY.md)
   companion.
 - **[Changelog](docs/changelog.rst)** -- release
-  history through v1.0.0.
+  history through v1.0.1.
 - **Original project** -- AXON and `pyaxon` began at
   [`intellimath/pyaxon`](https://github.com/intellimath/pyaxon) (Zaur Shibzukhov,
   MIT); AXON Next continues it. See [License & lineage](#license--lineage).
@@ -163,7 +163,7 @@ lives in [`comparison/axon_2026_comparison.html`](comparison/axon_2026_compariso
 ## Implementations
 
 AXON Next ships **two** implementations, verified to agree 1:1 (see
-[Parity](#parity-one-language-two-implementations)): axonnext **v1.0.0** and
+[Parity](#parity-one-language-two-implementations)): axonnext **v1.0.1** and
 serde_axon **v1.1.0**.
 
 ### axonnext (Python reference)
@@ -346,7 +346,7 @@ practice. (FoodML ships as its own repository: [`axonnext/FoodML`](https://githu
 (specification revision 5, frozen), shipping two implementations held to
 byte-for-byte parity:
 
-- **axonnext 1.0.0** -- the normative Python reference (CPython 3.10-3.13);
+- **axonnext 1.0.1** -- the normative Python reference (CPython 3.10-3.13);
   `pip install axonnext`. Adds the 2026 engine (`loads2026` / `dumps2026` /
   `canonical2026`) alongside the historical API.
 - **serde_axon 1.1.0** -- the `no_std`-friendly Rust crate; `serde_axon = "1.1.0"`.
