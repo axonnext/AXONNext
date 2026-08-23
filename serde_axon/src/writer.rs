@@ -3,6 +3,7 @@
 //! (sorted map keys, decimal normal form, caret temporals, closed-pipe binary).
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::fmt::Write;
@@ -128,6 +129,12 @@ fn write_error(category: Category, message: &str) -> Error {
     Error::new(category, message, 0, 0)
 }
 
+/// Body size above which duplicate detection builds an index instead of
+/// rescanning the prefix. Ordinary records sit far below it, where a short
+/// linear scan is cheaper than allocating a tree; wide bodies cross it and
+/// stop being quadratic. Chosen from the audit's 16-32 range.
+const DUPLICATE_INDEX_THRESHOLD: usize = 16;
+
 fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
     if depth > DEFAULT_MAX_DEPTH {
         return Err(write_error(
@@ -194,6 +201,12 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
             }
         }
         Value::Map(pairs) | Value::OrderedMap(pairs) => {
+            // Scanning the prefix for each key is n(n-1)/2 comparisons, so a
+            // body within the §16 entry limit could occupy the writer for
+            // hours. Keep the linear scan for small bodies, where it beats any
+            // index, and switch to a key set once it would start to hurt.
+            let mut seen: Option<BTreeSet<&str>> =
+                (pairs.len() > DUPLICATE_INDEX_THRESHOLD).then(BTreeSet::new);
             for (index, (key, item)) in pairs.iter().enumerate() {
                 let Value::String(text) = key else {
                     return Err(write_error(
@@ -201,9 +214,12 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
                         "AXON map keys must be strings",
                     ));
                 };
-                let repeated = pairs[..index]
-                    .iter()
-                    .any(|(previous, _)| matches!(previous, Value::String(p) if p == text));
+                let repeated = match seen {
+                    Some(ref mut set) => !set.insert(text.as_str()),
+                    None => pairs[..index]
+                        .iter()
+                        .any(|(previous, _)| matches!(previous, Value::String(p) if p == text)),
+                };
                 if repeated {
                     return Err(write_error(
                         Category::DuplicateKey,
@@ -232,11 +248,16 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
                     }
                 }
                 NodeStyle::Brace => {
+                    let mut seen: Option<BTreeSet<&str>> =
+                        (node.attributes.len() > DUPLICATE_INDEX_THRESHOLD).then(BTreeSet::new);
                     for (index, (name, _)) in node.attributes.iter().enumerate() {
-                        if node.attributes[..index]
-                            .iter()
-                            .any(|(prev, _)| prev == name)
-                        {
+                        let repeated = match seen {
+                            Some(ref mut set) => !set.insert(name.as_str()),
+                            None => node.attributes[..index]
+                                .iter()
+                                .any(|(prev, _)| prev == name),
+                        };
+                        if repeated {
                             return Err(write_error(
                                 Category::DuplicateKey,
                                 "cannot encode a node with duplicate attribute names",

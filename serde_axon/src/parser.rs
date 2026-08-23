@@ -6,6 +6,13 @@
 //! rigorous and fail-safe parsing architecture.
 
 use alloc::borrow::ToOwned;
+use alloc::collections::BTreeMap;
+
+/// Body size above which duplicate detection builds a key index instead of
+/// rescanning every prior key. Ordinary records sit far below it, where a
+/// short linear scan beats allocating a tree; wide bodies cross it and stop
+/// being quadratic.
+const DUPLICATE_INDEX_THRESHOLD: usize = 16;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -560,7 +567,7 @@ impl<'a> Parser<'a> {
         let save = (self.pos, self.line, self.col);
         if let Some(key) = self.try_key()? {
             let val = self.parse_value(0)?;
-            let mut pairs = Vec::new();
+            let mut pairs = MapBody::new();
             self.put_pair(&mut pairs, key, val)?;
             loop {
                 self.separator_top()?;
@@ -580,7 +587,7 @@ impl<'a> Parser<'a> {
                 let val = self.parse_value(0)?;
                 self.put_pair(&mut pairs, key, val)?;
             }
-            return Ok(alloc::vec![Value::OrderedMap(pairs)]);
+            return Ok(alloc::vec![Value::OrderedMap(pairs.into_pairs())]);
         }
         self.restore(save);
         let mut out = Vec::new();
@@ -1628,10 +1635,10 @@ impl<'a> Parser<'a> {
         // and the semantic key is a String (AXON §3.7 / §9.6).
         if let Some(key) = self.try_key()? {
             let val = self.parse_value(depth)?;
-            let mut pairs = Vec::new();
+            let mut pairs = MapBody::new();
             self.put_pair(&mut pairs, key, val)?;
             self.finish_map(depth, ']', &mut pairs)?;
-            Ok(Value::OrderedMap(pairs))
+            Ok(Value::OrderedMap(pairs.into_pairs()))
         } else {
             let first = self.parse_value(depth)?;
             let mut items = alloc::vec![first];
@@ -1643,20 +1650,17 @@ impl<'a> Parser<'a> {
     /// Apply §12.1's duplicate-key policy to a freshly parsed map body: Core
     /// raises `duplicate-key`; the `last_wins` compat flag keeps the final
     /// binding instead, matching the reference's `_put`.
-    fn put_pair(&self, pairs: &mut Vec<(Value, Value)>, key: String, value: Value) -> Result<()> {
-        if let Some((_, previous)) = pairs
-            .iter_mut()
-            .find(|(known, _)| matches!(known, Value::String(text) if text == &key))
-        {
+    fn put_pair(&self, pairs: &mut MapBody, key: String, value: Value) -> Result<()> {
+        if let Some(position) = pairs.find(&key) {
             if !self.opts.last_wins() {
                 return Err(self.err(
                     Category::DuplicateKey,
                     alloc::format!("duplicate key {}", python_string_repr(&key)),
                 ));
             }
-            *previous = value;
+            pairs.replace_at(position, value);
         } else {
-            pairs.push((Value::String(key), value));
+            pairs.append(key, value);
             self.check_container(pairs.len())?;
         }
         Ok(())
@@ -1735,10 +1739,10 @@ impl<'a> Parser<'a> {
         // map (first element a `key:` pair) vs set (first element a bare value)
         if let Some(key) = self.try_key()? {
             let val = self.parse_value(depth)?;
-            let mut pairs = Vec::new();
+            let mut pairs = MapBody::new();
             self.put_pair(&mut pairs, key, val)?;
             self.finish_map(depth, '}', &mut pairs)?;
-            Ok(Value::Map(pairs))
+            Ok(Value::Map(pairs.into_pairs()))
         } else {
             let first = self.parse_value(depth)?;
             let mut items = alloc::vec![first];
@@ -1798,12 +1802,7 @@ impl<'a> Parser<'a> {
 
     /// Consumes the remaining key-value pairs of a mapping collection (Map or OrderedMap) until the closing character.
     /// Handles structural formatting and allows a single trailing comma.
-    fn finish_map(
-        &mut self,
-        depth: u32,
-        close: char,
-        pairs: &mut Vec<(Value, Value)>,
-    ) -> Result<()> {
+    fn finish_map(&mut self, depth: u32, close: char, pairs: &mut MapBody) -> Result<()> {
         loop {
             self.skip_ws();
             if self.at_discard() {
@@ -1839,7 +1838,7 @@ impl<'a> Parser<'a> {
 
     /// Parses a single key-value pair within a map context.
     /// Verifies that the key adheres to the strict bare name or string format.
-    fn parse_pair(&mut self, depth: u32, pairs: &mut Vec<(Value, Value)>) -> Result<()> {
+    fn parse_pair(&mut self, depth: u32, pairs: &mut MapBody) -> Result<()> {
         match self.try_key()? {
             Some(key) => {
                 let val = self.parse_value(depth)?;
@@ -3120,4 +3119,71 @@ fn base64_decode(s: &str) -> core::result::Result<Vec<u8>, String> {
         _ => return Err("invalid base64 length".to_string()),
     }
     Ok(out)
+}
+
+/// A map body under construction.
+///
+/// Rescanning every prior key costs n(n-1)/2 comparisons, so a body inside
+/// §16's `max_container` limit could occupy the parser for hours: that limit
+/// bounds the entry count, not the work spent per entry. Small bodies keep the
+/// linear scan, which is faster than any index and is the common case; the
+/// index is built once, on crossing the threshold.
+#[derive(Default)]
+pub(crate) struct MapBody {
+    pairs: Vec<(Value, Value)>,
+    index: Option<BTreeMap<String, usize>>,
+}
+
+impl MapBody {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.pairs.len()
+    }
+
+    /// Position of an existing string key, if the body already holds one.
+    fn find(&self, key: &str) -> Option<usize> {
+        match &self.index {
+            Some(index) => index.get(key).copied(),
+            None => self
+                .pairs
+                .iter()
+                .position(|(known, _)| matches!(known, Value::String(text) if text == key)),
+        }
+    }
+
+    /// Append a key known to be absent, promoting to an index if the body has
+    /// grown past the threshold.
+    fn append(&mut self, key: String, value: Value) {
+        let position = self.pairs.len();
+        match &mut self.index {
+            Some(index) => {
+                index.insert(key.clone(), position);
+            }
+            None if position + 1 > DUPLICATE_INDEX_THRESHOLD => {
+                let mut index = BTreeMap::new();
+                for (at, (known, _)) in self.pairs.iter().enumerate() {
+                    if let Value::String(text) = known {
+                        index.insert(text.clone(), at);
+                    }
+                }
+                index.insert(key.clone(), position);
+                self.index = Some(index);
+            }
+            None => {}
+        }
+        self.pairs.push((Value::String(key), value));
+    }
+
+    /// Overwrite the value at an existing position, keeping insertion order
+    /// (the `last_wins` compatibility policy).
+    fn replace_at(&mut self, position: usize, value: Value) {
+        self.pairs[position].1 = value;
+    }
+
+    pub(crate) fn into_pairs(self) -> Vec<(Value, Value)> {
+        self.pairs
+    }
 }
