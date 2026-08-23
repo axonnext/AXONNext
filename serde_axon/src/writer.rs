@@ -2,6 +2,7 @@
 //! round-trippable form; `to_string_canonical` follows the §14 canonical rules
 //! (sorted map keys, decimal normal form, caret temporals, closed-pipe binary).
 
+use crate::value::DUPLICATE_INDEX_THRESHOLD;
 use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::string::{String, ToString};
@@ -129,12 +130,6 @@ fn write_error(category: Category, message: &str) -> Error {
     Error::new(category, message, 0, 0)
 }
 
-/// Body size above which duplicate detection builds an index instead of
-/// rescanning the prefix. Ordinary records sit far below it, where a short
-/// linear scan is cheaper than allocating a tree; wide bodies cross it and
-/// stop being quadratic. Chosen from the audit's 16-32 range.
-const DUPLICATE_INDEX_THRESHOLD: usize = 16;
-
 fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
     if depth > DEFAULT_MAX_DEPTH {
         return Err(write_error(
@@ -188,13 +183,11 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
         Value::Set(items) => {
             // The parser raises `duplicate-set-element` in compact and
             // canonical mode alike, so never emit text it would refuse.
-            for (index, item) in items.iter().enumerate() {
-                if items[..index].iter().any(|previous| previous == item) {
-                    return Err(write_error(
-                        Category::DuplicateSetElement,
-                        "cannot encode a set containing duplicate values",
-                    ));
-                }
+            if crate::value::repeated_indices(items).iter().any(|&hit| hit) {
+                return Err(write_error(
+                    Category::DuplicateSetElement,
+                    "cannot encode a set containing duplicate values",
+                ));
             }
             for item in items {
                 validate_write(item, canonical, nested)?;

@@ -1,6 +1,25 @@
 History of changes
 ------------------
 
+**1.0.2**
+
+#. Set duplicate detection is no longer quadratic.  Building a set compared
+   each element against every element already kept, so a set of n distinct
+   elements cost n(n-1)/2 comparisons.  Section 16's ``max_container`` bounds
+   the element count and not the work spent per element, so a document inside
+   the limit could occupy the parser for hours.  Elements are now grouped by a
+   key that equal elements are guaranteed to share -- ``_value_equal`` is
+   type-strict, so a ``(type, value)`` pair is equal exactly when the elements
+   are.  An unhashable container, or a NaN, which is equal to nothing including
+   itself and so is never a duplicate, keeps the scan.  A 4,000-element set now
+   parses in 16.4 ms rather than 379 ms, scaling at about 2x per doubling
+   instead of 4x.
+#. Map building was never affected: ``_put`` uses a dict, so it was already
+   constant time per key.  The equivalent quadratic map paths in ``serde_axon``
+   are fixed in its 1.2.0 release.
+#. No language, canonical, profile, or binary behaviour changed, and the
+   conformance fixtures are unchanged.
+
 **1.0.1**
 
 #. AXON Schema ``any_of``: the Python reference now implements the alternation
