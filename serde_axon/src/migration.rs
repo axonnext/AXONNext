@@ -238,7 +238,7 @@ fn compatibility_values(source: &str, options: Options) -> Result<Vec<Value>> {
     // The Rust Core parser represents names directly as unit nodes. Baseline
     // compatibility used a pending-name builder instead: a name before a brace
     // binds that brace, while a name before any other value contributes null.
-    // Reconstruct that source-level behavior locally for migration without
+    // Reconstruct that source-level behaviour locally for migration without
     // weakening the Core parser.
     let expanded = rewrite_indented_bodies(source);
     let repaired = repair_legacy_compatibility(&expanded, options)?;
@@ -324,7 +324,7 @@ fn repair_legacy_compatibility(source: &str, options: Options) -> Result<String>
         // became `null1_0[1 2]` -- one fused bareword -- and the `1_0` was
         // lost from the migrated document. Data loss, not a diagnostic
         // difference. A redundant space is harmless: canonical output
-        // normalizes it away.
+        // normalises it away.
         let needs_space = next.is_some_and(|following| following.span.start <= token.span.end);
         edits.push(MigrationEdit {
             code: "legacy-binding".to_string(),

@@ -14,7 +14,7 @@
 //! * full canonical/selective [`migration`] and transport-neutral [`lsp`]
 //!   helpers over that CST;
 //! * a [`binary`] codec for compact and canonical Binary AXON documents;
-//! * [`schema`] normalization, governed local registries, and structured AXON
+//! * [`schema`] normalisation, governed local registries, and structured AXON
 //!   Schema 2026 validation;
 //! * checked [`scientific`] arrays and fail-stop [`stream`] envelopes;
 //! * a Serde [`Serializer`](ser) and [`Deserializer`](de) so any type deriving
@@ -103,7 +103,7 @@ pub use crate::migration::{
     MigrationEdit, MigrationEvent, MigrationMode, MigrationResult, apply_migration_edits, migrate,
     migrate_selective, migrate_selective_with_graph, migrate_with, migrate_with_graph,
 };
-// Schema normalization, registry, validation, and diagnostics.
+// Schema normalisation, registry, validation, and diagnostics.
 #[doc(inline)]
 pub use crate::schema::{
     PathSegment, SCHEMA_DIALECT_2026, SchemaError, SchemaErrorKind, SchemaRegistry2026,
@@ -111,7 +111,7 @@ pub use crate::schema::{
     load_schema2026, normalize_schema, normalize_schema_with, validate2026, validate2026_with,
     validation_report2026, validation_report2026_with,
 };
-// Serialization entry points.
+// Serialisation entry points.
 #[doc(inline)]
 pub use crate::ser::{to_string, to_string_canonical, to_value};
 // Deserialization entry points.

@@ -1,4 +1,4 @@
-//! AXON Schema 2026 normalization, registry, and validation.
+//! AXON Schema 2026 normalisation, registry, and validation.
 //!
 //! Schemas are ordinary AXON maps or `schema{...}` / `field{...}` nodes. The
 //! validator operates only on semantic [`Value`]s, performs no I/O, and keeps
@@ -30,7 +30,7 @@ const DEFAULT_MAX_ISSUES: usize = 256;
 /// reference; the two must stay equal.
 const DEFAULT_MAX_ANY_OF: usize = 100_000;
 
-/// Classification for an error while loading, normalizing, or governing a
+/// Classification for an error while loading, normalising, or governing a
 /// schema registry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaErrorKind {
@@ -42,7 +42,7 @@ pub enum SchemaErrorKind {
     RegistryFrozen,
 }
 
-/// Error returned by schema normalization and registry operations.
+/// Error returned by schema normalisation and registry operations.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SchemaError {
     /// Stable error classification.
@@ -125,7 +125,7 @@ pub struct ValidationIssue {
     pub path: Vec<PathSegment>,
     /// Human-readable explanation.
     pub message: String,
-    /// Structured path through the normalized schema.
+    /// Structured path through the normalised schema.
     pub schema_path: Vec<PathSegment>,
 }
 
@@ -334,12 +334,12 @@ impl SchemaRegistry2026 {
         Ok(identifier)
     }
 
-    /// Register and normalize a module. Existing identifiers are rejected.
+    /// Register and normalise a module. Existing identifiers are rejected.
     pub fn register(&mut self, identifier: &str, schema: &Value) -> Result<Value, SchemaError> {
         self.register_with(identifier, schema, false)
     }
 
-    /// Register and normalize a module, optionally replacing an existing one.
+    /// Register and normalise a module, optionally replacing an existing one.
     pub fn register_with(
         &mut self,
         identifier: &str,
@@ -472,7 +472,7 @@ fn valid_bracketed_authority(authority: &str) -> bool {
     address.parse::<core::net::Ipv6Addr>().is_ok()
 }
 
-/// Parse exactly one Core AXON value and normalize it as a schema.
+/// Parse exactly one Core AXON value and normalise it as a schema.
 pub fn load_schema2026(text: &str) -> Result<Value, SchemaError> {
     let values =
         crate::from_str_stream(text).map_err(|error| SchemaError::invalid(error.to_string()))?;
@@ -484,12 +484,12 @@ pub fn load_schema2026(text: &str) -> Result<Value, SchemaError> {
     normalize_schema(&values[0])
 }
 
-/// Normalize a mapping or `schema{...}` node with the reference limits.
+/// Normalise a mapping or `schema{...}` node with the reference limits.
 pub fn normalize_schema(schema: &Value) -> Result<Value, SchemaError> {
     normalize_schema_with(schema, DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES)
 }
 
-/// Normalize a schema with explicit positive depth and node limits.
+/// Normalise a schema with explicit positive depth and node limits.
 pub fn normalize_schema_with(
     schema: &Value,
     max_depth: usize,

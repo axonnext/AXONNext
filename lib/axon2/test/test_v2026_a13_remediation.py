@@ -31,7 +31,7 @@ class SchemaUnknownKeywordTests(unittest.TestCase):
                          ["invalid-schema"])
         self.assertEqual(_codes(1, {"wibble": "z"}), ["invalid-schema"])
 
-    def test_recognised_constraints_still_apply(self):
+    def test_recognized_constraints_still_apply(self):
         self.assertEqual(_codes(5, {"kind": "int", "minimum": 10}), ["minimum"])
         self.assertEqual(_codes(12, {"kind": "int", "minimum": 10}), [])
         self.assertEqual(_codes("abc", {"kind": "string", "pattern": "^a"}), [])
@@ -52,7 +52,7 @@ class SchemaUnknownKeywordTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_schema(schema_node)
 
-    def test_node_form_schema_accepts_recognised_keywords(self):
+    def test_node_form_schema_accepts_recognized_keywords(self):
         schema_node = v2026.loads2026('schema{kind:"int" minimum:0}')[0]
         normalized = normalize_schema(schema_node)
         self.assertEqual(normalized.get("minimum"), 0)

@@ -54,7 +54,7 @@ class LegacyDepthLimitTests(unittest.TestCase):
                 deep = [deep]
             try:
                 axon2.dumps([deep])
-                raise SystemExit("deeply nested structure was serialised")
+                raise SystemExit("deeply nested structure was serialized")
             except AxonError:
                 pass  # clean, catchable rejection -- correct
         """)

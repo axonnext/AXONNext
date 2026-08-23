@@ -191,7 +191,7 @@ TOML 1.0 shows how much value a modest, precisely-specified format delivers: typ
 
 ## 7. YAML: The Warning Sign
 
-YAML is visually light but the clearest warning against over-expanding AXON. Its own model usefully distinguishes presentation stream, serialization tree, representation graph, and native construction -- but its practical complexity (many scalar styles, indentation-sensitive structure, anchors/aliases/tags/directives, implicit-typing history, implementation divergence) is a cautionary tale.
+YAML is visually light but the clearest warning against over-expanding AXON. Its own model usefully distinguishes presentation stream, serialisation tree, representation graph, and native construction -- but its practical complexity (many scalar styles, indentation-sensitive structure, anchors/aliases/tags/directives, implicit-typing history, implementation divergence) is a cautionary tale.
 
 **Adopt carefully:** the layered model -- source text, tokens, concrete syntax tree, semantic value tree, optional graph, native objects. Support references only in a named graph profile, never in the mandatory safe core.
 
@@ -295,7 +295,7 @@ CBOR is binary, not a human notation, but its evolution is directly relevant bec
 
 **[2026] This is now under active IETF standardisation**, and it materially strengthens the case for a Canonical AXON profile:
 
-- **`draft-ietf-cbor-serialization`** defines three serializations -- *ordinary*, *deterministic*, and *general* -- clarifying that general serialisation is inherently non-deterministic and that determinism is an explicit, opt-in mode.
+- **`draft-ietf-cbor-serialization`** defines three serialisations -- *ordinary*, *deterministic*, and *general* -- clarifying that general serialisation is inherently non-deterministic and that determinism is an explicit, opt-in mode.
 - **dCBOR (`draft-mcnally-deterministic-cbor`, draft-17)** is a dedicated deterministic profile whose single goal is determinism/non-malleability. It has **already decided the edge cases AXON must decide**: reduce all NaN values to the canonical half-width quiet NaN `0x7e00`; reduce reducible floats (`12.0` -> `12`); and reject non-preferred encodings on decode.
 - **JCS (RFC 8785)** is the JSON analogue: sort object keys by UTF-16 code-unit order and emit the shortest decimal that round-trips a double -- used precisely for signatures, content-addressed storage, and cache keys.
 - **CDDL** is CBOR's companion schema language -- a direct precedent for AXON Schema (Section 9.1).
@@ -495,7 +495,7 @@ The spec must say whether a node body is one ordered stream or split collections
 
 ### 18.3 Safety rules
 
-Graph parsing must: detect undefined references and duplicate anchors; define forward-reference behaviour, cycles, and a maximum anchor count; define whether anchors are semantic or serialization-only; and prevent anchor-expansion attacks (billion-laughs). Safe parsers may reject the graph profile unless explicitly enabled.
+Graph parsing must: detect undefined references and duplicate anchors; define forward-reference behaviour, cycles, and a maximum anchor count; define whether anchors are semantic or serialisation-only; and prevent anchor-expansion attacks (billion-laughs). Safe parsers may reject the graph profile unless explicitly enabled.
 
 ---
 
