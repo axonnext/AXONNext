@@ -11,7 +11,7 @@ name: Publish pyaxon to PyPI
 #
 # TAG PREFIX: this repository ships two independently versioned packages, so a
 # release tag names the package it releases -- `axonnext-v1.0.1` here,
-# `serde_axon-v1.1.1` for the crate. Without the guard below, both publishers
+# `serde_axon-v1.2.0` for the crate. Without the guard below, both publishers
 # woke for every release: publishing the crate made this workflow rebuild
 # axonnext at its unchanged version and fail, because PyPI will not accept a
 # version it already holds. `workflow_dispatch` stays unguarded so a

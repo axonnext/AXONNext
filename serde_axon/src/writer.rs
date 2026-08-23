@@ -2,7 +2,9 @@
 //! round-trippable form; `to_string_canonical` follows the §14 canonical rules
 //! (sorted map keys, decimal normal form, caret temporals, closed-pipe binary).
 
+use crate::value::DUPLICATE_INDEX_THRESHOLD;
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::fmt::Write;
@@ -181,19 +183,23 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
         Value::Set(items) => {
             // The parser raises `duplicate-set-element` in compact and
             // canonical mode alike, so never emit text it would refuse.
-            for (index, item) in items.iter().enumerate() {
-                if items[..index].iter().any(|previous| previous == item) {
-                    return Err(write_error(
-                        Category::DuplicateSetElement,
-                        "cannot encode a set containing duplicate values",
-                    ));
-                }
+            if crate::value::repeated_indices(items).iter().any(|&hit| hit) {
+                return Err(write_error(
+                    Category::DuplicateSetElement,
+                    "cannot encode a set containing duplicate values",
+                ));
             }
             for item in items {
                 validate_write(item, canonical, nested)?;
             }
         }
         Value::Map(pairs) | Value::OrderedMap(pairs) => {
+            // Scanning the prefix for each key is n(n-1)/2 comparisons, so a
+            // body within the §16 entry limit could occupy the writer for
+            // hours. Keep the linear scan for small bodies, where it beats any
+            // index, and switch to a key set once it would start to hurt.
+            let mut seen: Option<BTreeSet<&str>> =
+                (pairs.len() > DUPLICATE_INDEX_THRESHOLD).then(BTreeSet::new);
             for (index, (key, item)) in pairs.iter().enumerate() {
                 let Value::String(text) = key else {
                     return Err(write_error(
@@ -201,9 +207,12 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
                         "AXON map keys must be strings",
                     ));
                 };
-                let repeated = pairs[..index]
-                    .iter()
-                    .any(|(previous, _)| matches!(previous, Value::String(p) if p == text));
+                let repeated = match seen {
+                    Some(ref mut set) => !set.insert(text.as_str()),
+                    None => pairs[..index]
+                        .iter()
+                        .any(|(previous, _)| matches!(previous, Value::String(p) if p == text)),
+                };
                 if repeated {
                     return Err(write_error(
                         Category::DuplicateKey,
@@ -232,11 +241,16 @@ fn validate_write(value: &Value, canonical: bool, depth: u32) -> Result<()> {
                     }
                 }
                 NodeStyle::Brace => {
+                    let mut seen: Option<BTreeSet<&str>> =
+                        (node.attributes.len() > DUPLICATE_INDEX_THRESHOLD).then(BTreeSet::new);
                     for (index, (name, _)) in node.attributes.iter().enumerate() {
-                        if node.attributes[..index]
-                            .iter()
-                            .any(|(prev, _)| prev == name)
-                        {
+                        let repeated = match seen {
+                            Some(ref mut set) => !set.insert(name.as_str()),
+                            None => node.attributes[..index]
+                                .iter()
+                                .any(|(prev, _)| prev == name),
+                        };
+                        if repeated {
                             return Err(write_error(
                                 Category::DuplicateKey,
                                 "cannot encode a node with duplicate attribute names",

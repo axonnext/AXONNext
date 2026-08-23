@@ -1164,11 +1164,22 @@ depth, value counts, and literal sizes are all capped.
         self.i = save
         items = self.parse_sequence_after_open('}')
         result = AxonSet()
+        # ``item in result`` compares against every element already kept, so a
+        # set of n distinct elements costs n(n-1)/2 comparisons. Section 16
+        # bounds the element count, not the work per element, so a document
+        # inside ``max_container`` could occupy the parser for hours. Group by
+        # a key that equal elements are guaranteed to share, and fall back to
+        # the scan for anything the key cannot describe.
+        seen = {}
         for item in items:
-            if item in result:
+            key = _dedup_key(item)
+            duplicate = item in result if key is None else key in seen
+            if duplicate:
                 if not self.options.set_dedup:
                     self.error('duplicate-set-element', 'duplicate set element')
             else:
+                if key is not None:
+                    seen[key] = True
                 result.items.append(item)
         self.leave()
         return result
@@ -2267,6 +2278,25 @@ def _bare_name(value, *, namespace):
         if any((not ('_' + ch).isidentifier() for ch in part[1:])):
             return False
     return True
+
+def _dedup_key(value):
+    """Return a grouping key that equal elements are guaranteed to share.
+
+``_value_equal`` is type-strict, so a ``(type, value)`` pair is equal exactly
+when the elements are: dict lookup then answers membership in constant time
+rather than by scanning. ``None`` means the element cannot be grouped and
+keeps the scan -- an unhashable container, or a NaN, which is equal to
+nothing including itself and so is never a duplicate.
+    """
+    if isinstance(value, float) and value != value:
+        return None
+    if isinstance(value, Decimal) and value.is_nan():
+        return None
+    try:
+        hash(value)
+    except TypeError:
+        return None
+    return (type(value), value)
 
 def _value_equal(left, right):
     if type(left) is not type(right):

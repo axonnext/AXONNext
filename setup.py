@@ -83,7 +83,7 @@ long_description = open('README.rst', encoding='utf-8').read()
 
 setup(
     name = 'axonnext',
-    version = '1.0.1',
+    version = '1.0.2',
     description = 'Python reference implementation for AXON and the AXON 2026 edition',
     author = 'Michael Lauzon',
     author_email = 'axonnext@gmail.com',
