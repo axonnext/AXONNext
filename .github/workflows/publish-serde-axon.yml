@@ -30,6 +30,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload to crates.io. Leave unchecked to run cargo publish --dry-run only."
+        type: boolean
+        default: false
 
 jobs:
   publish:
@@ -48,10 +53,14 @@ jobs:
       - name: Verify the crate packages cleanly
         run: cargo publish --dry-run
         working-directory: serde_axon
+      # The dry run above always runs. These two do not, so a hand-run
+      # verifies packaging without touching crates.io.
       - name: Authenticate to crates.io (Trusted Publishing)
+        if: github.event_name == 'release' || inputs.publish
         uses: rust-lang/crates-io-auth-action@v1
         id: auth
       - name: Publish serde_axon
+        if: github.event_name == 'release' || inputs.publish
         run: cargo publish
         working-directory: serde_axon
         env:

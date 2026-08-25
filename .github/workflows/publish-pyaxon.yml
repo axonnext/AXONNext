@@ -24,6 +24,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload to PyPI. Leave unchecked to build wheels and sdist only."
+        type: boolean
+        default: false
 
 jobs:
   wheels:
@@ -71,6 +76,9 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: [wheels, sdist]
+    # A hand-run builds only. Uploading needs a published Release, or an
+    # explicit opt-in on the dispatch, so a dry run cannot reach PyPI.
+    if: github.event_name == 'release' || inputs.publish
     runs-on: ubuntu-latest
     environment:
       name: pypi
