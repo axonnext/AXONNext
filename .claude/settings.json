@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git commit-tree:*)",
+      "Bash(git update-ref:*)",
+      "Bash(git push:*)"
+    ]
+  }
+}
