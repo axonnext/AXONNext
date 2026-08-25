@@ -337,7 +337,6 @@ practice. (FoodML ships as its own repository: [`axonnext/FoodML`](https://githu
 | [`serde_axon/`](serde_axon) | The `serde_axon` Rust crate |
 | [`spec/`](spec) | Normative spec (`AXON_2026_SPEC.md`), Binary AXON companion, 2018->2026 evolution research |
 | [`comparison/`](comparison) | The full format x capability comparison matrix |
-| [`publish_kit/`](publish_kit) | `LICENSE`, `NOTICE`, and the publish checklist |
 | `_dev/` | Development tooling, audits, archives, and proposals (not part of the package) |
 
 ## Release
@@ -365,14 +364,6 @@ the Graph / Doc-Link profiles -- is in this release, and the two implementations
 are held in agreement by the differential suite (see
 [Parity](#parity-one-language-two-implementations)).
 
-**Release gates (green):** axonnext `343 tests OK`; serde_axon
-`build` / `clippy -D warnings` / `fmt` / `test` / `no_std + alloc` / rustdoc,
-including the 91-case semantic differential suite, the lossless-CST and Schema
-reference fixtures, and the 172-case cross-surface oracle.
-
-**Repository:** [github.com/axonnext/AXONNext](https://github.com/axonnext/AXONNext)
-(private during staging). Publish steps: `publish_kit/PUBLISH_CHECKLIST.md`.
-
 ## License & lineage
 
 AXON Next is **dual-licensed MIT OR Apache-2.0**, at your option -- covering both the
@@ -388,5 +379,5 @@ the name `serde_axon`.
 - The **AXON 2026 / AXON Next** continuation builds on that work and is offered under
   **MIT OR Apache-2.0**, at [github.com/axonnext/AXONNext](https://github.com/axonnext/AXONNext).
   Its 2026 copyright is held by **Michael Lauzon** (`axonnext@gmail.com`), with
-  intellimath's original notice retained as MIT requires -- see `NOTICE.md` and
-  `publish_kit/`.
+  intellimath's original notice retained as MIT requires -- see `NOTICE.md`,
+  `LICENSE-MIT`, and `LICENSE-APACHE`.
