@@ -1,7 +1,7 @@
 name: Publish pyaxon to PyPI
 
 # Runs when you publish a GitHub Release whose tag begins `axonnext-v`. Builds
-# CPython 3.10-3.13 wheels for Linux/macOS/Windows plus the source sdist, then
+# CPython 3.10-3.14 wheels for Linux/macOS/Windows plus the source sdist, then
 # uploads them to PyPI using Trusted Publishing (OIDC) -- no API token is
 # stored anywhere.
 #
@@ -39,9 +39,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build wheels
-        uses: pypa/cibuildwheel@v2.21
+        uses: pypa/cibuildwheel@v3.4.1
         env:
-          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-*"
+          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-*"
           CIBW_SKIP: "pp* *_i686 *-musllinux*"
       - uses: actions/upload-artifact@v4
         with:
