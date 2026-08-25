@@ -347,11 +347,16 @@ practice. (FoodML ships as its own repository: [`axonnext/FoodML`](https://githu
 byte-for-byte parity:
 
 - **axonnext 1.0.2** -- the normative Python reference (CPython 3.10-3.14);
-  `pip install axonnext`. Adds the 2026 engine (`loads2026` / `dumps2026` /
-  `canonical2026`) alongside the historical API.
+  `pip install axonnext`. Provides the 2026 engine (`loads2026` / `dumps2026` /
+  `canonical2026`) alongside the historical API. 1.0.2 makes set duplicate
+  detection linear, closing a path where a document inside the `max_container`
+  limit could still occupy the parser for hours; see
+  [`docs/changelog.rst`](docs/changelog.rst).
 - **serde_axon 1.2.0** -- the `no_std`-friendly Rust crate; `serde_axon = "1.2.0"`.
-  Adds `RawValue` for carrying arbitrary AXON through a typed structure, and
-  bounds decimal writer expansion; see
+  Provides `RawValue` for carrying arbitrary AXON through a typed structure, and
+  bounds decimal writer expansion. 1.2.0 makes duplicate detection linear in all
+  four places it was quadratic, and adds `Value::get`, `Value::entries` and
+  `Value::position_of`; see
   [`serde_axon/CHANGELOG.md`](serde_axon/CHANGELOG.md).
 
 Everything in [Feature highlights](#feature-highlights) -- exact decimals, native

@@ -53,7 +53,7 @@ existing behaviour changes.
   wide map is still quadratic overall. Callers doing many lookups against the
   same map should walk `entries` once and build their own index.
 
-## [1.1.1]
+## [1.1.1] — 2026-08-23
 
 A documentation and test release. No behaviour changed: the public API is
 unchanged, and every difference under `src/` is comment prose, so the compiled
@@ -97,7 +97,7 @@ inherited from the host interpreter. Every one of those moved axonnext toward
 the behaviour this crate already had, so 1.1.0 and 1.1.1 are equally in parity
 with it.
 
-## [1.1.0]
+## [1.1.0] — 2026-08-21
 
 A minor release: it adds one public type, and everything else is a fix. The
 fixes accumulated after 1.0.0 was published and had never been released, so this
