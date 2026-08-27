@@ -24,8 +24,8 @@ and a YAML/Python indented style.
 > The original API (`loads` / `dumps`) is unchanged. The 2026 engine is reached
 > through the explicit `*2026` API (`loads2026` / `dumps2026` / `canonical2026`)
 > -- see [API reference](api.md). This guide covers the language; the
-> [AXON 2026 edition](#axon-2026-edition) section covers what the edition adds
-> and why.
+> [AXON 2026 edition](#axon-2026-edition) section covers what the edition
+> contributes and why.
 
 ---
 
@@ -108,14 +108,26 @@ deterministic layer. It is frozen at specification revision 5 and shipped as
 **v1.0.0**, with a Python reference (`axonnext`) and a parity-verified Rust crate
 (`serde_axon`).
 
-The rest of this section is the **what and why** -- each thing the edition adds,
-and the problem it solves.
+The rest of this section is the **what and why**. The edition contributes in two
+distinct ways, and the difference matters if you already know `pyaxon`: some
+constructs below are **inherited** from the original language, and what 2026
+contributes is a normative specification of behaviour that pyaxon implemented
+but never specified; others are **new in 2026**. Each subsection says which.
+
+The specification is the authority here and tags every construct `[BASELINE]`,
+`[BASELINE, clarified]`, or `[2026]` -- see
+[`AXON_2026_SPEC.md`](../spec/AXON_2026_SPEC.md).
 
 ### Exact, unambiguous numbers
 
+*Inherited; specified.* The three numeric kinds and the numeric specials are
+original AXON -- `10D`, `1000.35D`, and `∞ -∞ ?` are all pyaxon.
+
 **What.** Integers, floats, and arbitrary-precision **decimals** (`19.99D`) are
 distinct kinds; `∞`, `-∞`, and `?` (NaN) are first-class, in both float and
-decimal domains.
+decimal domains. New in 2026: a canonical **normal form** for decimals, digit
+separators, and rejection of leading zeros (Core admits the single digit `0`
+only, where the baseline tolerated `007`).
 
 **Why.** JSON has one "number" type backed by binary floating point, so `19.99`
 is not exactly representable and `24` vs `24.0` is lost. Money, measurements,
@@ -124,8 +136,14 @@ keeps the distinction in the data itself.
 
 ### Native temporals
 
+*Inherited; specified and tightened.* Temporals are original AXON, and so is the
+caret -- pyaxon 0.9 introduced `^`, leaving bare temporals as the deprecated
+pre-0.9 spelling its author scheduled for removal.
+
 **What.** Dates, times, and datetimes are real values (`^2026-07-17T00:30:00-06:00`)
 with nanosecond precision, and named IANA zones under the `tz-names` profile.
+New in 2026: Core accepts the caret form only -- completing the migration pyaxon
+began -- with bare temporals still readable under `compat.bare-temporals`.
 
 **Why.** In JSON a timestamp is a string that merely looks like a date; every
 consumer re-parses it, and formats drift. A native temporal is validated once,
@@ -133,8 +151,13 @@ at parse time, and can't be a "2026-02-30".
 
 ### Named, namespaced nodes
 
-**What.** `Name{...}` attaches a type to a value, and names may be namespaced as
-`ns/name` -- e.g., `geo/point{lat:53.5 lon:-113.5}`.
+*Inherited node; new namespacing and body forms.* `Name{...}` is original AXON.
+
+**What.** `Name{...}` attaches a type to a value. New in 2026: names may be
+namespaced as `ns/name` -- e.g., `geo/point{lat:53.5 lon:-113.5}` -- and a node
+body may be a tuple (`Rgb(255 128 0)`) or a list (`Tags["a" "b"]`) as well as a
+brace. pyaxon's `get_named` accepts only a same-line brace or an indented body,
+so a writer targeting legacy readers must not emit the tuple and list forms.
 
 **Why.** In JSON the "type" of an object is a `"type"` field by convention, and
 independent vocabularies collide. Making the type part of the data, with
@@ -142,6 +165,8 @@ namespacing, lets independent schemas compose without a central registry -- the
 lesson EDN tagged literals, CBOR tags, and XML namespaces each converged on.
 
 ### Strict safety by default
+
+*New in 2026.*
 
 **What.** Duplicate map keys and duplicate set elements are **rejected**, and
 every parser enforces mandatory resource limits (depth, length, counts).
@@ -152,6 +177,8 @@ data. AXON makes that an error, and the resource limits make a parser safe to
 point at untrusted input.
 
 ### Deterministic Canonical AXON
+
+*New in 2026.*
 
 **What.** Every value maps to exactly one canonical byte sequence -- sorted map
 keys, set elements ordered by their canonical bytes, decimals in normal form,
@@ -164,14 +191,22 @@ JSON needs an extra convention (JCS) to get close.
 
 ### Graph profile -- shared and cyclic structure
 
-**What.** `&label value` binds a label; `*label` refers to that same value.
-Under the Graph profile a document can express sharing and cycles.
+*Inherited; profiled.* `&label` / `*label` are original AXON -- intellimath's
+own examples use them to write graphs.
+
+**What.** `&label value` binds a label; `*label` refers to that same value. New
+in 2026: the anchors are gated behind the Graph profile (outside it they are
+errors), and a `Reference` is normatively required to resolve to the *identical*
+value object its anchor bound -- which is what makes cycles representable rather
+than merely spelled.
 
 **Why.** A tree model literally cannot represent two fields pointing at the *same*
 object, or a structure that refers back to itself. The Graph profile makes that
 representable when you need it -- and stays off by default when you don't.
 
 ### Document Link profile
+
+*New in 2026.*
 
 **What.** `cid("bafy...")` and `link("https://...")` produce content-addressed and
 URI `Link` values (validated).
@@ -182,8 +217,9 @@ ordinary nodes, so non-profile parsers degrade gracefully).
 
 ### Ergonomics
 
-**What.** Comments (`#`), optional commas, raw strings (`r"..."`), the `#_`
-discard token, and `axon{edition:"2026"}` document headers.
+**What.** New in 2026: raw strings (`r"..."`), the `#_` discard token, and
+`axon{edition:"2026"}` document headers. Inherited from original AXON, and
+specified here: comments (`#`) and optional commas.
 
 **Why.** Config and human-edited data want comments and forgiving punctuation;
 raw strings avoid escape thickets; the discard token lets you comment out a
@@ -191,6 +227,11 @@ value structurally; the header lets a document declare the edition and required
 profiles up front.
 
 ### Internationalisation
+
+*Inherited; specified.* pyaxon's name lexer was already Unicode -- it opens a
+name on Python's `isalpha` class and continues on `isalnum` -- so baseline names
+were never ASCII-only. What 2026 contributes is pinning those lax classes to a
+standard, and strictness elsewhere.
 
 **What.** Source text is mandatory, strictly-validated UTF-8; bare names and keys
 follow the Unicode identifier rules (UAX #31), so `café`, `Ω`, or keys written in
@@ -218,7 +259,8 @@ on output, and a lint warns about confusable names.
 
 ### And more
 
-Streaming (multiple top-level values, read incrementally), a **lossless concrete
+Streaming -- multiple top-level values is original AXON; reading them
+incrementally is new -- plus a **lossless concrete
 syntax tree** (preserves comments and formatting for editors and migration
 tools), an **AXON Schema** companion, a compact **Binary AXON** encoding, and a
 **`compat`** reader that loads pre-2026 documents losslessly -- so nothing that
