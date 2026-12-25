@@ -1,6 +1,6 @@
 <div align="center">
 
-# AXON Next
+![AXON Next](docs/figs/axon-next.png)
 
 **eXtended Object Notation -- 2026 edition**
 
