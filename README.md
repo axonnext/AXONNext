@@ -33,6 +33,7 @@ deterministic canonical form -- with two verified 1:1 implementations.
 - [Internationalisation](#internationalisation)
 - [Parity: one language, two implementations](#parity-one-language-two-implementations)
 - [Built on AXON: FoodML](#built-on-axon-foodml)
+- [Applications](#applications)
 - [Project layout](#project-layout)
 - [Release](#release)
 - [License & lineage](#license--lineage)
@@ -325,6 +326,16 @@ FoodML exercises the value model, AXON Schema, canonical form, and the safe
 parser end to end, in a domain with real privacy and integrity requirements --
 concrete evidence that "richer than JSON, safe by construction" holds up in
 practice. (FoodML ships as its own repository: [`axonnext/FoodML`](https://github.com/axonnext/FoodML).)
+
+## Applications
+
+These applications use AXON Next, through the [`serde_axon`](serde_axon) crate:
+
+| Application | What it is | Kept in AXON Next (`.axn2`) |
+|---|---|---|
+| [SpaceClarity](https://github.com/axonnext/SpaceClarity) | Disk space analyser and cleanup utility for Windows | Settings, history, scan reports and translations |
+| [KinoChest](https://github.com/axonnext/KinoChest) | Catalogue of movies and television shows for Windows | Settings, service keys and catalogues |
+| [KinoChest Linux](https://github.com/axonnext/KCLinux) | The same catalogue for Linux | Settings, service keys and catalogues |
 
 ## Project layout
 
